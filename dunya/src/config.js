@@ -303,13 +303,4 @@ window.YasamDunya = window.YasamDunya || {};
     { id: 'ach_echo',    icon: '✨', name: '4D Efsanesi',       desc: 'Geçmiş benlik yankına dokun' },
     { id: 'ach_rich',    icon: '💰', name: 'Zengin Yaşam',      desc: '₺1.000 birikime ulaş' }
   ];
-
-  YD.NPC_TEMPLATES = [
-    { name: 'Barista Ela',     zone: 'city',     x: 2205, y: 2035, color: '#f472b6', lines: ['Taze espresso kokusu şehri uyandırır! Bir gün kafeyi devralmak ister misin?', 'Evindeki mutfak tezgahında bahçe ürünleriyle harika yemekler pişirebilirsin!', 'Seninle sohbet etmek harika, al benden ufak bir hediye!'] },
-    { name: 'Balıkçı Hasan',   zone: 'beach',    x: 2330, y: 2860, color: '#0284c7', lines: ['İskelede oltayı at, ibre ALTIN bölgeye gelince [E] bas!', 'Sahildeki dondurma arabasından soğuk limonata ve dondurma denedin mi?', 'Sen artık usta bir denizcisin dostum!'] },
-    { name: 'Ormancı Kerim',   zone: 'forest',   x: 1020, y: 1280, color: '#15803d', lines: ['Kuzeyde Karlı Zirve ve Sıcak Kaplıca seni bekliyor!', 'Ormandaki mantar ve böğürtlenleri evinde pişirip ziyafet çekebilirsin!', 'Ormanın gerçek dostu sensin!'] },
-    { name: 'Dağcı Alp',       zone: 'mountain', x: 2155, y: 420,  color: '#06b6d4', lines: ['Karlı Zirveye hoş geldin! [F] tuşuyla zirve manzarasının fotoğrafını çek!', 'Duraklardan otobüse veya yoldan geçen taksilere binebilirsin!', 'Zirvenin efsanesi oldun!'] },
-    { name: 'Koşucu Deniz',    zone: 'park',     x: 3720, y: 1730, color: '#f97316', lines: ['Üniversitede burs sınavına girip uzmanlık diplomaları alabilirsin!', 'Park göletinde ördekleri beslemek ve fotoğraf çekmek mutluluğu uçuruyor!', 'Harika bir kondisyonun var!'] },
-    { name: 'Antikacı Bilge',  zone: 'city',     x: 2740, y: 1050, color: '#9333ea', lines: ['Şehir meydanındaki Dilek Çeşmesinde dilek tutmayı unutma...', 'Dünkü rotanda yürüyen altın yankına dokunmayı unutma!', 'Zamanın sırrını çözdün gezgin!'] }
-  ];
 })(window.YasamDunya);
