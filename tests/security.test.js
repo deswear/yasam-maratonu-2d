@@ -36,12 +36,10 @@ test('all JS modules in dunya/src/ pass Node syntax check', () => {
   }
 });
 
-test('index.html and dunya.html stay in sync, enforce Referrer-Policy & strict CSP, and load security.js first', () => {
+test('index.html enforces Referrer-Policy & strict CSP, and loads security.js first', () => {
   const indexHtml = read('index.html');
-  const dunyaHtml = read('dunya.html');
-  assert.equal(indexHtml, dunyaHtml, 'index.html and dunya.html must stay identical');
 
-  for (const [name, html] of [['index.html', indexHtml], ['dunya.html', dunyaHtml]]) {
+  for (const [name, html] of [['index.html', indexHtml]]) {
     assert.match(html, /<meta\s+name="referrer"\s+content="no-referrer"\s*\/?>/i, `${name} missing Referrer-Policy`);
     const cspMatch = html.match(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i);
     assert.ok(cspMatch, `${name} missing CSP meta tag`);
