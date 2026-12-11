@@ -1,21 +1,23 @@
-# 🍒 Yaşam Maratonu 2D — Life Marathon: Open World
+# 🍒 Yaşam Maratonu 2D — Life Marathon: Open World (`v12.0`)
 
-[![Play Free in Browser](https://img.shields.io/badge/Play%20Free%20in%20Browser-Open%20World%20v12.0-22c55e?style=for-the-badge)](https://deswear.github.io/yasam-maratonu-2d/)
+[![Tarayıcıda Ücretsiz Oyna](https://img.shields.io/badge/%E2%96%B6%20Taray%C4%B1c%C4%B1da%20Oyna-Open%20World%20v12.0-22c55e?style=for-the-badge)](https://deswear.github.io/yasam-maratonu-2d/)
 [![Zero Dependencies](https://img.shields.io/badge/Vanilla%20JS%20%2B%20HTML5%20Canvas-60%20FPS-38bdf8?style=for-the-badge)](https://deswear.github.io/yasam-maratonu-2d/)
-[![Languages](https://img.shields.io/badge/Languages-T%C3%BCrk%C3%A7e%20%7C%20English-fde047?style=for-the-badge)](https://deswear.github.io/yasam-maratonu-2d/)
+[![TR / EN](https://img.shields.io/badge/Dil%20%2F%20Lang-T%C3%BCrk%C3%A7e%20%7C%20English-fde047?style=for-the-badge)](https://deswear.github.io/yasam-maratonu-2d/)
 
-Zero-dependency **60 FPS 2D open-world cozy life simulator** built in pure HTML5 Canvas + Web Audio API, playable free in any desktop or mobile browser.
+![Yaşam Maratonu 2D Kapak](dunya/og-cover.jpg)
 
-- 🎮 **Play Live (TR / EN):** https://deswear.github.io/yasam-maratonu-2d/
-- 🏔️ **3D Godot 4.3 WebAssembly Edition:** https://github.com/deswear/yasam-maratonu-4d
+Sıfır dış bağımlılıklı (**Vanilla JS + HTML5 Canvas + Web Audio API**), masaüstü ve mobil tarayıcıda kurulumsuz **60 FPS** çalışan açık dünya yaşam simülasyonu.
 
-## Highlights
-- **6 Life Chapters (`[L]`):** Start at 18 in **Tekirdağ**, move to **İstanbul**, work abroad in **Berlin**, chase your career in **New York**, return home to **Tekirdağ** in old age, and face **Heaven or Hell** based on your lifetime **Conscience (Vicdan)** score.
-- **Persistent NPC Familiarity:** Recurring friends remember you across cities and decades — dialogue adapts to how close you were.
-- **Open-World Activities:** Fishing mini-game, barista shifts, organic gardening (auto-waters in rain), cooking, walkable home interior, street animals, photography, EV car / bike / speedboat, procedural 8-station Web Audio radio, and optional **Auto-Pilot Swarm `[O]`**.
-- **Dedicated Desktop & Mobile UI:** Full keyboard RPG HUD on PC; finger-follow / tap-to-walk steering and thumb navigation bar on mobile.
+- 🎮 **Hemen Oyna (TR / EN):** https://deswear.github.io/yasam-maratonu-2d/
+- 🏔️ **3B Godot 4.3 WebAssembly Sürümü:** https://github.com/deswear/yasam-maratonu-4d
 
-## Development & Tests
+## Öne Çıkan Özellikler / Highlights
+- **6 Hayat Bölümü (`[L]`):** 18 yaşında **Tekirdağ**'da başla → **İstanbul** → **Berlin** → **New York** → yaşlılıkta **Tekirdağ'a Dönüş** → ömür boyu biriken **Vicdan** puanına göre **Cennet veya Cehennem** finali.
+- **Kalıcı NPC Tanışıklığı:** Eski dostların yıllar ve şehirler sonra seni tanır; diyaloglar aranızdaki geçmiş bağa göre şekillenir.
+- **Açık Dünya & Mini Oyunlar:** Balık tutma, barista vardiyası, yağmurda otomatik sulanan organik bahçe, yemek pişirme, içine girilebilir ev, sokak hayvanları, fotoğrafçılık, elektrikli araç / bisiklet / sürat teknesi, 8 kanallı prosedürel Web Audio radyo ve isteğe bağlı **Oto-Pilot Swarm `[O]`**.
+- **PC ve Mobil İçin Ayrı Arayüz:** Bilgisayarda tam klavye RPG HUD ve Macera Panosu (`[G]`); mobilde parmak takibiyle dokun-yürü yönlendirme ve başparmak alt menüsü.
+
+## Testler / Tests
 
 ```bash
 node --test tests/security.test.js
