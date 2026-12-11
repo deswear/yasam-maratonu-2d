@@ -225,7 +225,8 @@ window.YasamDunya = window.YasamDunya || {};
     { id: 'q_mountain', title: 'Karlı Zirveye Çık & Kaplıcada Dinlen',              target: 1, rewardMoney: 170, rewardXp: 60 },
     { id: 'q_park',     title: 'Yeşil Parkta Spor Yap veya Dinlen',                 target: 1, rewardMoney: 95,  rewardXp: 35 },
     { id: 'q_work',     title: 'Şehirde 1 Vardiya Çalış',                           target: 1, rewardMoney: 150, rewardXp: 45 },
-    { id: 'q_swim',     title: 'Turkuaz Denizde Yüz',                               target: 1, rewardMoney: 110, rewardXp: 35 }
+    { id: 'q_swim',     title: 'Turkuaz Denizde Yüz',                               target: 1, rewardMoney: 110, rewardXp: 35 },
+    { id: 'q_dilemma',  title: 'Haritada 2 Kader Kavşağı Olayında Seçim Yap',       target: 2, rewardMoney: 185, rewardXp: 60 }
   ];
 
   YD.STARTER_TASKS = [
@@ -288,19 +289,273 @@ window.YasamDunya = window.YasamDunya || {};
   ];
 
   YD.ACHIEVEMENTS = [
-    { id: 'ach_animals', icon: '🐾', name: 'Hayvan Dostu',      desc: '3 farklı hayvanla dost ol veya besle' },
-    { id: 'ach_chef',    icon: '👨‍🍳', name: 'Usta Şef',          desc: 'Mutfakta gurme bir yemek pişir' },
-    { id: 'ach_photo',   icon: '📸', name: 'Doğa Fotoğrafçısı', desc: 'Kamera [F] ile 3 manzara fotoğrafı çek' },
-    { id: 'ach_grad',    icon: '🎓', name: 'Akademi Mezunu',    desc: 'Üniversiteden bir uzmanlık diploması al' },
-    { id: 'ach_summit',  icon: '🏔️', name: 'Zirve Fatihi',      desc: 'Sisyphos Zirvesine ulaş' },
-    { id: 'ach_island',  icon: '🏝️', name: 'Ada Kaşifi',        desc: 'Tropik Hazine Sandığını aç' },
-    { id: 'ach_courier', icon: '📦', name: 'Hızlı Kurye',       desc: 'İlk Ekspres Teslimatı tamamla' },
-    { id: 'ach_farmer',  icon: '🌱', name: 'Usta Bahçıvan',     desc: 'Bahçenden ilk ürününü hasat et' },
-    { id: 'ach_barista', icon: '☕', name: 'Kafe Patronu',      desc: 'Kendi kafeni satın al ve işlet' },
-    { id: 'ach_car',     icon: '🚗', name: 'Yolların Kralı',    desc: 'Elektrikli Araba satın al' },
-    { id: 'ach_pet',     icon: '🐶', name: 'Sadık Dost',        desc: 'Bir evcil hayvan sahiplen' },
-    { id: 'ach_decor',   icon: '🏡', name: 'Hayalindeki Ev',    desc: 'Evine en az 3 dekor al' },
-    { id: 'ach_echo',    icon: '✨', name: '4D Efsanesi',       desc: 'Geçmiş benlik yankına dokun' },
-    { id: 'ach_rich',    icon: '💰', name: 'Zengin Yaşam',      desc: '₺1.000 birikime ulaş' }
+    { id: 'ach_animals',    icon: '🐾', name: 'Hayvan Dostu',      desc: '3 farklı hayvanla dost ol veya besle' },
+    { id: 'ach_chef',       icon: '👨‍🍳', name: 'Usta Şef',          desc: 'Mutfakta gurme bir yemek pişir' },
+    { id: 'ach_photo',      icon: '📸', name: 'Doğa Fotoğrafçısı', desc: 'Kamera [F] ile 3 manzara fotoğrafı çek' },
+    { id: 'ach_grad',       icon: '🎓', name: 'Akademi Mezunu',    desc: 'Üniversiteden bir uzmanlık diploması al' },
+    { id: 'ach_summit',     icon: '🏔️', name: 'Zirve Fatihi',      desc: 'Sisyphos Zirvesine ulaş' },
+    { id: 'ach_island',     icon: '🏝️', name: 'Ada Kaşifi',        desc: 'Tropik Hazine Sandığını aç' },
+    { id: 'ach_courier',    icon: '📦', name: 'Hızlı Kurye',       desc: 'İlk Ekspres Teslimatı tamamla' },
+    { id: 'ach_farmer',     icon: '🌱', name: 'Usta Bahçıvan',     desc: 'Bahçenden ilk ürününü hasat et' },
+    { id: 'ach_barista',    icon: '☕', name: 'Kafe Patronu',      desc: 'Kendi kafeni satın al ve işlet' },
+    { id: 'ach_car',        icon: '🚗', name: 'Yolların Kralı',    desc: 'Elektrikli Araba satın al' },
+    { id: 'ach_pet',        icon: '🐶', name: 'Sadık Dost',        desc: 'Bir evcil hayvan sahiplen' },
+    { id: 'ach_decor',      icon: '🏡', name: 'Hayalindeki Ev',    desc: 'Evine en az 3 dekor al' },
+    { id: 'ach_echo',       icon: '✨', name: '4D Efsanesi',       desc: 'Geçmiş benlik yankına dokun' },
+    { id: 'ach_rich',       icon: '💰', name: 'Zengin Yaşam',      desc: '₺1.000 birikime ulaş' },
+    { id: 'ach_crossroads', icon: '⚖️', name: 'Kader Yolcusu',     desc: '3 Kader Kavşağı ikileminde karar ver' },
+    { id: 'ach_gift',       icon: '🎁', name: 'Cömert Gönül',      desc: 'Dostlarına 3 kez hediye veya ikram ver' }
+  ];
+
+  YD.GIFT_VALUES = {
+    berry:      { hearts: 1, vicdan: 1, xp: 14, happy: 10 },
+    mushroom:   { hearts: 1, vicdan: 1, xp: 14, happy: 10 },
+    tomato:     { hearts: 1, vicdan: 1, xp: 16, happy: 12 },
+    strawberry: { hearts: 1, vicdan: 1, xp: 18, happy: 14 },
+    fish:       { hearts: 1, vicdan: 1, xp: 18, happy: 12 },
+    grilled:    { hearts: 1, vicdan: 2, xp: 24, happy: 16 },
+    soup:       { hearts: 2, vicdan: 2, xp: 30, happy: 20 },
+    pie:        { hearts: 2, vicdan: 2, xp: 32, happy: 22 },
+    feast:      { hearts: 2, vicdan: 3, xp: 45, happy: 28 },
+    goldfish:   { hearts: 2, vicdan: 2, xp: 36, happy: 22 },
+    sunflower:  { hearts: 2, vicdan: 2, xp: 32, happy: 24 },
+    crystal:    { hearts: 2, vicdan: 2, xp: 34, happy: 20 }
+  };
+
+  YD.DILEMMA_SPOTS = [
+    { id: 'spot_plaza',    x: 2310, y: 1585, label: ['Meydan Kavşağı', 'Central Plaza'] },
+    { id: 'spot_fountain', x: 2375, y: 1965, label: ['Çeşme Önü', 'Fountain Walk'] },
+    { id: 'spot_beach',    x: 2210, y: 2630, label: ['Sahil Kordonu', 'Seafront Promenade'] },
+    { id: 'spot_park',     x: 3580, y: 1560, label: ['Park Yürüyüş Yolu', 'Park Walkway'] },
+    { id: 'spot_forest',   x: 1320, y: 1390, label: ['Orman Patikası', 'Forest Trail'] },
+    { id: 'spot_mountain', x: 2330, y: 560,  label: ['Dağ Geçidi', 'Mountain Pass'] }
+  ];
+
+  YD.DILEMMAS = [
+    {
+      id: 'dl_wallet',
+      icon: '👛',
+      chapters: [0, 1, 2, 3, 4],
+      title: ['Sahipsiz Deri Cüzdan', 'The Lost Leather Wallet'],
+      desc: [
+        'Yerde içinde yüklü nakit ve eski bir aile fotoğrafı bulunan yıpranmış bir cüzdan buldun. Kimse seni görmedi.',
+        'You spot a worn wallet stuffed with cash and a faded family photo on the pavement. Nobody saw you pick it up.'
+      ],
+      choices: [
+        {
+          label: ['🌟 Sahibini bulup kuruşuna dokunmadan teslim et', '🌟 Track down the owner and return every coin'],
+          note: ['Dürüstlüğün mahallede duyulur, sahibi duayla teşekkür eder.', 'Your honesty warms a family and earns lasting respect.'],
+          money: 45, vicdan: 4, vicdanKey: 'help', happy: 20, xp: 38, heartBonus: 1
+        },
+        {
+          label: ['⚖️ Karakola / danışmaya bırakıp yoluna devam et', '⚖️ Drop it at the local desk and move on'],
+          note: ['Zaman kaybetmeden doğru olanı yaptın.', 'You did the right thing without losing time.'],
+          money: 0, vicdan: 2, vicdanKey: 'help', happy: 10, xp: 24, heartBonus: 0
+        },
+        {
+          label: ['🔥 Nakti cebine at, cüzdanı kenara bırak', '🔥 Pocket the bills and toss the wallet aside'],
+          note: ['Cüzdanın şişti ama içindeki fotoğraf aklından çıkmıyor...', 'Easy cash in your pocket, yet that family photo haunts you...'],
+          money: 240, vicdan: -4, vicdanKey: 'selfish', happy: -10, xp: 12, heartBonus: 0
+        }
+      ]
+    },
+    {
+      id: 'dl_tekirdag_net',
+      icon: '⚓',
+      chapters: [0, 4],
+      title: ['Marmara İskelesinde Yırtılan Ağ', 'Torn Nets on the Marmara Pier'],
+      desc: [
+        'Lodos fırtınası genç bir balıkçının tek ağını kayalara taktı. Tek başına çekerse ağ parçalanacak.',
+        'A sudden Marmara gale snagged a young fisher\'s only net on the rocks. Pulling alone will shred it.'
+      ],
+      choices: [
+        {
+          label: ['🌟 Kolları sıva, suya girip ağı birlikte kurtar (-15 Enerji)', '🌟 Wade in and haul the net free together (-15 Energy)'],
+          note: ['Balıkçı kasasından pay verdi, tüm sahil vefanı konuştu!', 'He shares his catch and the whole pier salutes you!'],
+          money: 65, energy: -15, vicdan: 4, vicdanKey: 'help', happy: 22, xp: 42, heartBonus: 1, bagAdd: 'fish'
+        },
+        {
+          label: ['⚖️ İp ve yedek malzeme için ₺30 destek ver', '⚖️ Chip in $30 for spare rope and tackle'],
+          note: ['Cebinden ufak bir katkı ağın onarılmasına yetti.', 'A modest contribution saves his gear.'],
+          money: -30, vicdan: 2, vicdanKey: 'charity', happy: 14, xp: 26, heartBonus: 0
+        },
+        {
+          label: ['🔥 Fırsat bu fırsat: panik halindeyken balıklarını ucuza kapat', '🔥 Exploit his panic and buy his catch dirt-cheap'],
+          note: ['Kasayı yok pahasına alıp sattın ama bakışı buz gibiydi.', 'You flipped his fish for a tidy profit, leaving him bitter.'],
+          money: 195, vicdan: -4, vicdanKey: 'selfish', happy: -8, xp: 14, heartBonus: 0
+        }
+      ]
+    },
+    {
+      id: 'dl_istanbul_rent',
+      icon: '🌉',
+      chapters: [1],
+      title: ['Galata Yokuşunda Öğrenci Ev Arkadaşı', 'Stranded Student on Galata Hill'],
+      desc: [
+        'Yan dairedeki üniversiteli gencin bursu gecikmiş; ev sahibi kapıda sıkıştırıyor, eşyaları sokağa konmak üzere.',
+        'A scholarship student next door missed rent by a day; the landlord is threatening eviction on the stairs.'
+      ],
+      choices: [
+        {
+          label: ['🌟 Eksik kirayı kapat (₺80) ve kefil ol', '🌟 Cover the $80 shortfall and vouch for them'],
+          note: ['Genç gözyaşlarıyla sarıldı; mahallede itibarın zirve yaptı.', 'You saved their semester and earned deep gratitude.'],
+          money: -80, vicdan: 5, vicdanKey: 'charity', happy: 26, xp: 48, heartBonus: 1
+        },
+        {
+          label: ['⚖️ Ev sahibiyle konuşup 1 hafta ek süre kopar', '⚖️ Negotiate a one-week grace period with the landlord'],
+          note: ['Tatlı dille krizi yumuşattın.', 'Calm diplomacy defused the crisis.'],
+          money: 0, vicdan: 2, vicdanKey: 'help', happy: 14, xp: 30, heartBonus: 0
+        },
+        {
+          label: ['🔥 Ucuz fiyata öğrencinin bilgisayarını satın almayı teklif et', '🔥 Lowball their laptop while they\'re desperate for cash'],
+          note: ['Kelepir alışverişten kâr ettin ama vicdanın sızladı.', 'You profited off desperation, and it weighs on your soul.'],
+          money: 230, vicdan: -5, vicdanKey: 'selfish', happy: -12, xp: 12, heartBonus: 0
+        }
+      ]
+    },
+    {
+      id: 'dl_berlin_credit',
+      icon: '🎨',
+      chapters: [2],
+      title: ['Kreuzberg Atölyesinde İmzasız Tasarım', 'Unsigned Blueprint in Kreuzberg'],
+      desc: [
+        'Ortak çalıştığın genç stajyer harika bir çözüm buldu ama toplantıya yetişemedi. Patron projeyi senin yaptığını sanıyor.',
+        'A junior intern cracked a brilliant design right before missing the pitch. The director assumes it\'s all yours.'
+      ],
+      choices: [
+        {
+          label: ['🌟 Hakkı teslim et, stajyerin adını başa yazdır', '🌟 Give full credit to the intern in front of everyone'],
+          note: ['Dürüst liderliğin takımı kenetledi, ortak ödül aldınız!', 'Honest leadership unites the studio and earns a shared bonus!'],
+          money: 110, vicdan: 4, vicdanKey: 'help', happy: 22, xp: 46, heartBonus: 1
+        },
+        {
+          label: ['⚖️ Ortak ekip çalışması olarak sun, primi bölüş', '⚖️ Present it as joint team work and split the bonus'],
+          note: ['Adil bir paylaşım herkesi memnun etti.', 'A fair split keeps everyone content.'],
+          money: 150, vicdan: 1, vicdanKey: 'help', happy: 10, xp: 30, heartBonus: 0
+        },
+        {
+          label: ['🔥 Tüm övgüyü ve büyük primi tek başına üstlen', '🔥 Claim sole credit and pocket the entire bonus'],
+          note: ['Banka hesabın kabardı ama stajyerin yüzüne bakamıyorsun.', 'Big bonus in the bank, but you crushed someone\'s spark.'],
+          money: 310, vicdan: -5, vicdanKey: 'selfish', happy: -14, xp: 15, heartBonus: 0
+        }
+      ]
+    },
+    {
+      id: 'dl_ny_deal',
+      icon: '🗽',
+      chapters: [3],
+      title: ['Manhattan Gece Vardiyası Teklifi', 'Midnight Deal in Manhattan'],
+      desc: [
+        'Wall Street\'ten bir aracı, küçük esnafı zarara uğratacak gri bir sözleşmeye imza atarsan anında nakit komisyon öneriyor.',
+        'A slick broker offers an instant fat commission if you sign off on a contract that squeezes local shopkeepers.'
+      ],
+      choices: [
+        {
+          label: ['🌟 Teklifi reddet ve esnafı gizlice uyar', '🌟 Refuse the bribe and warn the local shopkeepers'],
+          note: ['Mahalle esnafı seni kahraman ilan etti, helal ikramlar yağdı!', 'Local shopkeepers hail you as a hero!'],
+          money: 85, vicdan: 5, vicdanKey: 'help', happy: 26, xp: 52, heartBonus: 1, bagAdd: 'feast'
+        },
+        {
+          label: ['⚖️ İmza atmadan sessizce masadan kalk', '⚖️ Decline quietly and walk away clean'],
+          note: ['Elini kirletmeden beladan uzak durdun.', 'You kept your hands clean and walked away.'],
+          money: 0, vicdan: 2, vicdanKey: 'help', happy: 12, xp: 28, heartBonus: 0
+        },
+        {
+          label: ['🔥 Gözünü kapat, imzayı at ve komisyonu kap', '🔥 Look the other way, sign, and take the payout'],
+          note: ['Cebin dolarla doldu ama kepenk kapatan dükkânlar senin eserin.', 'Rich payout, paid for by shuttered neighborhood shops.'],
+          money: 340, vicdan: -5, vicdanKey: 'selfish', happy: -15, xp: 16, heartBonus: 0
+        }
+      ]
+    },
+    {
+      id: 'dl_stray_shelter',
+      icon: '🐾',
+      chapters: [0, 1, 2, 3, 4],
+      title: ['Yağmur Altında Üşüyen Yavrular', 'Shivering Strays by the Curb'],
+      desc: [
+        'Karton kutunun içinde tir tir titreyen iki sokak yavrusu buldun. Veteriner kontrolü ve sıcak kulübe gerekiyor.',
+        'Two tiny stray pups are shivering inside a damp cardboard box. They need food, warmth, and a vet check.'
+      ],
+      choices: [
+        {
+          label: ['🌟 Veteriner & ahşap kulübe masrafını üstlen (-₺45)', '🌟 Pay for the vet check and build a warm shelter (-$45)'],
+          note: ['Yavrular mırıldanarak kuyruk salladı, için sıcacık oldu!', 'Warm paws and happy tails fill your heart with joy!'],
+          money: -45, vicdan: 4, vicdanKey: 'animal', happy: 28, xp: 40, heartBonus: 1
+        },
+        {
+          label: ['⚖️ Kendi yiyeceğini ve enerjini paylaşıp kutuyu saçak altına taşı', '⚖️ Carry them under dry eaves and warm them up (-12 Energy)'],
+          note: ['Yavrular güvende ve kuru kaldı.', 'They\'re dry, safe, and resting peacefully.'],
+          money: 0, energy: -12, vicdan: 2, vicdanKey: 'animal', happy: 16, xp: 26, heartBonus: 0
+        },
+        {
+          label: ['🔥 "Başkası ilgilenir" deyip hızla uzaklaş', '🔥 Shrug it off and hurry past'],
+          note: ['Zaman kaybetmedin ama arkandan gelen cılız ses içini burktu.', 'You saved a few minutes, but that whimper lingers.'],
+          money: 0, vicdan: -3, vicdanKey: 'neglect', happy: -10, xp: 5, heartBonus: 0
+        }
+      ]
+    },
+    {
+      id: 'dl_heirloom',
+      icon: '🕰️',
+      chapters: [0, 1, 4],
+      title: ['Eski Çınar Altında Yadigâr Köstekli Saat', 'Antique Pocket Watch Under the Plane Tree'],
+      desc: [
+        'Bankın altında kapağında el yazısı bir ithaf bulunan gümüş bir köstekli saat parlıyor. Antikacı yüksek fiyat verir.',
+        'Under a park bench gleams a silver pocket watch engraved with an old dedication. An antique dealer would pay handsomely.'
+      ],
+      choices: [
+        {
+          label: ['🌟 İthaftaki ismi araştırıp yaşlı sahibine ulaştır', '🌟 Trace the engraving and return it to its elderly owner'],
+          note: ['Yaşlı amca dedesinin saatini görünce hayır duası ve harçlık verdi!', 'Tears of joy — the elder insists on rewarding your kindness!'],
+          money: 75, vicdan: 4, vicdanKey: 'reunion', happy: 24, xp: 44, heartBonus: 1
+        },
+        {
+          label: ['⚖️ Park görevlisine tutanakla teslim et', '⚖️ Log it with the park warden\'s lost-and-found'],
+          note: ['Kurallara uygun ve temiz bir davranış.', 'Proper, honest, and by the book.'],
+          money: 0, vicdan: 2, vicdanKey: 'help', happy: 10, xp: 24, heartBonus: 0
+        },
+        {
+          label: ['🔥 Doğruca antikacıya götürüp nakde çevir', '🔥 Sell it straight to the antique shop for cash'],
+          note: ['İyi para etti ama bir ailenin hatırasını sattın.', 'Good money, traded for someone\'s irreplaceable memory.'],
+          money: 220, vicdan: -4, vicdanKey: 'selfish', happy: -10, xp: 12, heartBonus: 0
+        }
+      ]
+    },
+    {
+      id: 'dl_bakery_surplus',
+      icon: '🥖',
+      chapters: [0, 1, 2, 3, 4],
+      title: ['Akşamüstü Fırın Tezgâhı', 'Evening Bakery Surplus'],
+      desc: [
+        'Fırıncı kapanış öncesi kalan sıcak poğaça ve ekmekleri ne yapacağını soruyor: toptancıya indirimli satmak mı, ihtiyaç sahiplerine dağıtmak mı?',
+        'At closing time, the baker asks whether to liquidate leftover warm loaves for cash or distribute them to families in need.'
+      ],
+      choices: [
+        {
+          label: ['🌟 Kasaları yüklenip mahallede ücretsiz dağıt (-10 Enerji)', '🌟 Carry the baskets and share them freely (-10 Energy)'],
+          note: ['Sofralara bereket taşıdın, sana da sıcak bir turta ayrıldı!', 'Warm bread for neighbors — and a fresh pie saved for you!'],
+          money: 0, energy: -10, vicdan: 3, vicdanKey: 'charity', happy: 22, xp: 36, heartBonus: 1, bagAdd: 'pie'
+        },
+        {
+          label: ['⚖️ Yarısını paylaş, yarısını maliyetine değerlendir', '⚖️ Share half with neighbors and cover costs with the rest'],
+          note: ['Hem israf önlendi hem tezgâh zarara girmedi.', 'Zero waste and balanced books.'],
+          money: 70, vicdan: 1, vicdanKey: 'charity', happy: 12, xp: 26, heartBonus: 0
+        },
+        {
+          label: ['🔥 Etiketleri yenileyip ertesi gün tam fiyattan sattır', '🔥 Relabel day-old loaves as fresh for maximum profit'],
+          note: ['Kasa doldu ama müşteriyi kandırmış oldun.', 'Extra profit, earned by fooling trusting regulars.'],
+          money: 185, vicdan: -3, vicdanKey: 'selfish', happy: -8, xp: 10, heartBonus: 0
+        }
+      ]
+    }
+  ];
+
+  YD.NPC_TEMPLATES = [
+    { name: 'Barista Ela',     zone: 'city',     x: 2205, y: 2035, color: '#f472b6', lines: ['Taze espresso kokusu şehri uyandırır! Bir gün kafeyi devralmak ister misin?', 'Evindeki mutfak tezgahında bahçe ürünleriyle harika yemekler pişirebilirsin!', 'Seninle sohbet etmek harika, al benden ufak bir hediye!'] },
+    { name: 'Balıkçı Hasan',   zone: 'beach',    x: 2330, y: 2860, color: '#0284c7', lines: ['İskelede oltayı at, ibre ALTIN bölgeye gelince [E] bas!', 'Sahildeki dondurma arabasından soğuk limonata ve dondurma denedin mi?', 'Sen artık usta bir denizcisin dostum!'] },
+    { name: 'Ormancı Kerim',   zone: 'forest',   x: 1020, y: 1280, color: '#15803d', lines: ['Kuzeyde Karlı Zirve ve Sıcak Kaplıca seni bekliyor!', 'Ormandaki mantar ve böğürtlenleri evinde pişirip ziyafet çekebilirsin!', 'Ormanın gerçek dostu sensin!'] },
+    { name: 'Dağcı Alp',       zone: 'mountain', x: 2155, y: 420,  color: '#06b6d4', lines: ['Karlı Zirveye hoş geldin! [F] tuşuyla zirve manzarasının fotoğrafını çek!', 'Duraklardan otobüse veya yoldan geçen taksilere binebilirsin!', 'Zirvenin efsanesi oldun!'] },
+    { name: 'Koşucu Deniz',    zone: 'park',     x: 3720, y: 1730, color: '#f97316', lines: ['Üniversitede burs sınavına girip uzmanlık diplomaları alabilirsin!', 'Park göletinde ördekleri beslemek ve fotoğraf çekmek mutluluğu uçuruyor!', 'Harika bir kondisyonun var!'] },
+    { name: 'Antikacı Bilge',  zone: 'city',     x: 2740, y: 1050, color: '#9333ea', lines: ['Şehir meydanındaki Dilek Çeşmesinde dilek tutmayı unutma...', 'Dünkü rotanda yürüyen altın yankına dokunmayı unutma!', 'Zamanın sırrını çözdün gezgin!'] }
   ];
 })(window.YasamDunya);

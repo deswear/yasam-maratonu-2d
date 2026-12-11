@@ -170,9 +170,11 @@
     const validAchIds = new Set((cfg.ACHIEVEMENTS || []).map((i) => i.id));
     const validQuestIds = new Set((cfg.QUESTS || []).map((i) => i.id));
     const validStarterIds = new Set((cfg.STARTER_TASKS || []).map((i) => i.id));
-    const validNpcNames = new Set(
-      Array.isArray(cfg.CHAPTER_NPC_NAMES) ? cfg.CHAPTER_NPC_NAMES : []
-    );
+    const validDilemmaIds = new Set((cfg.DILEMMAS || []).map((i) => i.id));
+    const validNpcNames = new Set([
+      ...(cfg.NPC_TEMPLATES || []).map((n) => n.name),
+      ...(Array.isArray(cfg.CHAPTER_NPC_NAMES) ? cfg.CHAPTER_NPC_NAMES : [])
+    ]);
     const maxChapter = Math.max(0, (Array.isArray(cfg.CHAPTERS) ? cfg.CHAPTERS.length : 6) - 1);
     const validReunionKeys = new Set(Array.isArray(cfg.CHAPTER_REUNION_KEYS) ? cfg.CHAPTER_REUNION_KEYS : []);
     const sanitizeCounterMap = (raw, keys, lo, hi) => {
@@ -277,6 +279,9 @@
       vicdanLog: sanitizeCounterMap(parsed.vicdanLog, cfg.VICDAN_KEYS || [], -9999, 9999),
       reunited: filterAllowedIds(parsed.reunited, validReunionKeys),
       ending: (parsed.ending === 'heaven' || parsed.ending === 'hell') ? parsed.ending : null,
+      dilemmasResolved: clampInt(parsed.dilemmasResolved, 0, 0, 9999),
+      giftsGiven: clampInt(parsed.giftsGiven, 0, 0, 9999),
+      seenDilemmas: filterAllowedIds(parsed.seenDilemmas, validDilemmaIds),
       px: hasPos ? clampNum(parsed.px, 2062, 40, worldW - 40) : null,
       py: hasPos ? clampNum(parsed.py, 1525, 40, worldH - 40) : null
     };
