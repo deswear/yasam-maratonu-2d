@@ -1065,5 +1065,4 @@
   }
 
   YD.ChapterSystem = ChapterSystem;
-  YD.CHAPTER_UI = UI;
 })(window.YasamDunya);

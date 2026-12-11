@@ -170,10 +170,9 @@
     const validAchIds = new Set((cfg.ACHIEVEMENTS || []).map((i) => i.id));
     const validQuestIds = new Set((cfg.QUESTS || []).map((i) => i.id));
     const validStarterIds = new Set((cfg.STARTER_TASKS || []).map((i) => i.id));
-    const validNpcNames = new Set([
-      ...(cfg.NPC_TEMPLATES || []).map((n) => n.name),
-      ...(Array.isArray(cfg.CHAPTER_NPC_NAMES) ? cfg.CHAPTER_NPC_NAMES : [])
-    ]);
+    const validNpcNames = new Set(
+      Array.isArray(cfg.CHAPTER_NPC_NAMES) ? cfg.CHAPTER_NPC_NAMES : []
+    );
     const maxChapter = Math.max(0, (Array.isArray(cfg.CHAPTERS) ? cfg.CHAPTERS.length : 6) - 1);
     const validReunionKeys = new Set(Array.isArray(cfg.CHAPTER_REUNION_KEYS) ? cfg.CHAPTER_REUNION_KEYS : []);
     const sanitizeCounterMap = (raw, keys, lo, hi) => {
