@@ -36,10 +36,12 @@ test('all JS modules in dunya/src/ pass Node syntax check', () => {
   }
 });
 
-test('index.html enforces Referrer-Policy & strict CSP, and loads security.js first', () => {
+test('index.html and dunya.html stay in sync, enforce Referrer-Policy & strict CSP, and load security.js first', () => {
   const indexHtml = read('index.html');
+  const dunyaHtml = read('dunya.html');
+  assert.equal(indexHtml, dunyaHtml, 'index.html and dunya.html must stay identical');
 
-  for (const [name, html] of [['index.html', indexHtml]]) {
+  for (const [name, html] of [['index.html', indexHtml], ['dunya.html', dunyaHtml]]) {
     assert.match(html, /<meta\s+name="referrer"\s+content="no-referrer"\s*\/?>/i, `${name} missing Referrer-Policy`);
     const cspMatch = html.match(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i);
     assert.ok(cspMatch, `${name} missing CSP meta tag`);
@@ -151,11 +153,14 @@ test('Security.sanitizeSaveData clamps v12 bounds, blocks prototype pollution, a
     questDone: ['q_work', 'fake_q'],
     starterDone: ['st_home', 'fake_st'],
     chapterIdx: 99,
-    chapterStats: { q_fish: 3, reunions: 999999, evilStat: 5, __proto__: 9 },
+    chapterStats: { q_fish: 3, q_dilemma: 4, reunions: 999999, evilStat: 5, __proto__: 9 },
     vicdan: 42,
-    vicdanLog: { friend: 12, neglect: -6, hacked: 999 },
+    vicdanLog: { friend: 12, gift: 6, selfish: -8, neglect: -6, hacked: 999 },
     reunited: ['1:Ayşe', '2:Kuzen Mert', '99:Evil', '__proto__'],
     ending: 'heaven',
+    dilemmasResolved: 999999,
+    giftsGiven: -15,
+    seenDilemmas: ['dl_wallet', 'dl_fake_xss', '__proto__'],
     px: 999999,
     py: -999
   });
@@ -167,12 +172,18 @@ test('Security.sanitizeSaveData clamps v12 bounds, blocks prototype pollution, a
 
   assert.equal(clean.chapterIdx, cfg.CHAPTERS.length - 1);
   assert.equal(clean.chapterStats.q_fish, 3);
+  assert.equal(clean.chapterStats.q_dilemma, 4);
   assert.equal(clean.chapterStats.reunions, 9999);
   assert.equal(clean.chapterStats.evilStat, undefined);
   assert.equal(clean.vicdan, 42);
   assert.equal(clean.vicdanLog.friend, 12);
+  assert.equal(clean.vicdanLog.gift, 6);
+  assert.equal(clean.vicdanLog.selfish, -8);
   assert.equal(clean.vicdanLog.neglect, -6);
   assert.equal(clean.vicdanLog.hacked, undefined);
+  assert.equal(clean.dilemmasResolved, 9999);
+  assert.equal(clean.giftsGiven, 0);
+  assert.deepEqual([...clean.seenDilemmas], ['dl_wallet']);
   assert.deepEqual([...clean.reunited], ['1:Ayşe', '2:Kuzen Mert']);
   assert.equal(clean.ending, 'heaven');
   assert.equal(clean.npcHearts['Ayşe'], 4);
@@ -184,3 +195,28 @@ test('Security.sanitizeSaveData clamps v12 bounds, blocks prototype pollution, a
   assert.equal(badEnding.ending, null);
   assert.equal(badEnding.vicdan, -9999);
 });
+
+test('v13 Kader Kavşağı dilemmas & Dost İkramı gift tables have valid bilingual entries and Vicdan keys', () => {
+  const cfg = loadDunyaConfigWithChapters();
+  assert.ok(Array.isArray(cfg.DILEMMAS) && cfg.DILEMMAS.length >= 8, 'expected >= 8 moral crossroads dilemmas');
+  const validVicdan = new Set(cfg.VICDAN_KEYS);
+  const validBag = new Set(Object.keys(cfg.BAG_ITEMS));
+  for (const dl of cfg.DILEMMAS) {
+    assert.match(dl.id, /^dl_[a-z0-9_]+$/);
+    assert.equal(dl.title.length, 2, `${dl.id} title must be [tr, en]`);
+    assert.equal(dl.desc.length, 2, `${dl.id} desc must be [tr, en]`);
+    assert.equal(dl.choices.length, 3, `${dl.id} must offer 3 choices`);
+    for (const ch of dl.choices) {
+      assert.equal(ch.label.length, 2);
+      assert.equal(ch.note.length, 2);
+      assert.ok(validVicdan.has(ch.vicdanKey), `${dl.id} uses unknown vicdanKey ${ch.vicdanKey}`);
+      if (ch.bagAdd) assert.ok(validBag.has(ch.bagAdd), `${dl.id} references unknown bagAdd ${ch.bagAdd}`);
+    }
+  }
+  assert.ok(cfg.GIFT_VALUES && Object.keys(cfg.GIFT_VALUES).length >= 10);
+  for (const [k, gv] of Object.entries(cfg.GIFT_VALUES)) {
+    assert.ok(validBag.has(k), `GIFT_VALUES key ${k} must exist in BAG_ITEMS`);
+    assert.ok(gv.hearts >= 1 && gv.vicdan >= 1 && gv.xp > 0);
+  }
+});
+

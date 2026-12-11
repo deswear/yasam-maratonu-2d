@@ -172,6 +172,13 @@ window.YasamDunya = window.YasamDunya || {};
       this.ending = null;
       this.chapterOpen = false;
       this.chapterTint = null;
+      this.dilemmasResolved = 0;
+      this.giftsGiven = 0;
+      this.seenDilemmas = new Set();
+      this.activeDilemma = null;
+      this.dilemmaOpen = false;
+      this.giftOpen = false;
+      this.giftTargetNpc = null;
 
       this.questProgress = {};
       this.questDone = new Set();
@@ -230,6 +237,8 @@ window.YasamDunya = window.YasamDunya || {};
       }
       if (this.started) {
         if (this.chapterOpen) this.chapters.renderModal();
+        if (this.dilemmaOpen) this.renderDilemmaModal();
+        if (this.giftOpen) this.renderGiftModal();
         if (this.shopOpen) this.renderShop();
         if (this.bagOpen) this.renderBag();
         if (this.questOpen) this.renderQuests();
@@ -292,6 +301,7 @@ window.YasamDunya = window.YasamDunya || {};
       }
       this.syncPetFromInventory();
       this.chapters.enter();
+      this.spawnDailyDilemma(!loadExisting);
       if (window.innerWidth <= 760) {
         this.guideMinimized = true;
         this.mapVisible = false;
@@ -347,7 +357,7 @@ window.YasamDunya = window.YasamDunya || {};
     }
 
     hasOpenModal() {
-      return this.shopOpen || this.homeOpen || this.questOpen || this.helpOpen || this.bagOpen || this.gardenOpen || this.cafeOpen || this.officeOpen || this.busOpen || this.bankOpen || this.cookOpen || this.uniOpen || this.musicOpen || this.chapterOpen;
+      return this.shopOpen || this.homeOpen || this.questOpen || this.helpOpen || this.bagOpen || this.gardenOpen || this.cafeOpen || this.officeOpen || this.busOpen || this.bankOpen || this.cookOpen || this.uniOpen || this.musicOpen || this.chapterOpen || this.dilemmaOpen || this.giftOpen;
     }
 
     // Central input/state mode (v11). Single source of truth for "who owns input right now".
@@ -451,6 +461,13 @@ window.YasamDunya = window.YasamDunya || {};
           return;
         }
 
+        if (this.dilemmaOpen) {
+          if (e.code === 'Digit1' || e.key === '1') { this.resolveDilemmaChoice(0); return; }
+          if (e.code === 'Digit2' || e.key === '2') { this.resolveDilemmaChoice(1); return; }
+          if (e.code === 'Digit3' || e.key === '3') { this.resolveDilemmaChoice(2); return; }
+          return;
+        }
+
         if (this.hasOpenModal()) return;
 
         if (e.code === 'KeyE' || e.code === 'Space') {
@@ -461,6 +478,10 @@ window.YasamDunya = window.YasamDunya || {};
           } else {
             this.handleInteract();
           }
+        }
+        if (e.code === 'KeyQ' && this.scene === 'world') {
+          this.tryQuickGiftNearbyNpc();
+          return;
         }
         if (e.code === 'KeyP') this.petCompanion();
         if (e.code === 'KeyF') this.snapPhoto();
@@ -518,6 +539,8 @@ window.YasamDunya = window.YasamDunya || {};
       document.getElementById('btnCloseCook').addEventListener('click', () => this.toggleCook(false));
       document.getElementById('btnCloseUni').addEventListener('click', () => this.toggleUni(false));
       document.getElementById('btnCloseMusic').addEventListener('click', () => this.toggleMusicModal(false));
+      document.getElementById('btnCloseDilemma')?.addEventListener('click', () => this.toggleDilemma(false));
+      document.getElementById('btnCloseGift')?.addEventListener('click', () => this.toggleGiftModal(false));
       document.getElementById('btnCancelDelivery').addEventListener('click', () => this.cancelDelivery('Teslimat iptal edildi.'));
       document.getElementById('btnStopBarista').addEventListener('click', () => this.finishBaristaShift(true));
       document.getElementById('btnHomeSleep').addEventListener('click', () => { this.toggleHome(false); this.startNextDay(false); });
@@ -687,7 +710,18 @@ window.YasamDunya = window.YasamDunya || {};
       if (this.animalFriends.size >= 3) this.unlockAchievement('ach_animals');
       if (this.photosTaken.size >= 3) this.unlockAchievement('ach_photo');
       if (this.uniCerts.size >= 1) this.unlockAchievement('ach_grad');
+      if (this.dilemmasResolved >= 3) this.unlockAchievement('ach_crossroads');
+      if (this.giftsGiven >= 3) this.unlockAchievement('ach_gift');
       if (this.chapters) this.chapters.checkComplete();
+    }
+
+    getBestFriendCount() {
+      let n = 0;
+      const hearts = this.npcHearts || {};
+      for (const k of Object.keys(hearts)) {
+        if ((hearts[k] || 0) >= 5) n++;
+      }
+      return n;
     }
 
     syncPetFromInventory(preferKind = null) {
@@ -742,6 +776,9 @@ window.YasamDunya = window.YasamDunya || {};
         chapterIdx: this.chapterIdx, chapterStats: this.chapterStats,
         vicdan: this.vicdan, vicdanLog: this.vicdanLog,
         reunited: [...this.reunited], ending: this.ending,
+        dilemmasResolved: this.dilemmasResolved,
+        giftsGiven: this.giftsGiven,
+        seenDilemmas: [...this.seenDilemmas],
         px: this.player.x, py: this.player.y
       };
       try { storage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (_) {}
@@ -795,6 +832,9 @@ window.YasamDunya = window.YasamDunya || {};
         this.vicdanLog = { ...(d.vicdanLog || {}) };
         this.reunited = d.reunited || new Set();
         this.ending = d.ending || null;
+        this.dilemmasResolved = d.dilemmasResolved || 0;
+        this.giftsGiven = d.giftsGiven || 0;
+        this.seenDilemmas = d.seenDilemmas || new Set();
         if (d.px !== null && d.py !== null) {
           this.player.x = d.px; this.player.y = d.py;
           if (this.world.isInWater(this.player.x, this.player.y)) {
@@ -820,7 +860,8 @@ window.YasamDunya = window.YasamDunya || {};
     }
 
     addXp(amount) {
-      this.xp += amount;
+      const bfMult = this.getBestFriendCount() >= 1 ? 1.15 : 1.0;
+      this.xp += Math.round(amount * bfMult);
       const ref = this.scene === 'home' ? this.homePlayer : this.player;
       while (this.xp >= this.level * 100) {
         this.xp -= this.level * 100; this.level++;
@@ -1089,11 +1130,335 @@ window.YasamDunya = window.YasamDunya || {};
     closeAllModals() {
       this.clearAllKeys();
       this.busMode = 'bus';
-      this.shopOpen = this.homeOpen = this.questOpen = this.helpOpen = this.bagOpen = this.gardenOpen = this.cafeOpen = this.officeOpen = this.busOpen = this.bankOpen = this.cookOpen = this.uniOpen = this.musicOpen = this.chapterOpen = false;
-      ['shopModal', 'homeModal', 'questModal', 'helpModal', 'bagModal', 'gardenModal', 'cafeModal', 'officeModal', 'busModal', 'bankModal', 'cookModal', 'uniModal', 'musicModal', 'chapterModal', 'interactPrompt'].forEach((id) => {
+      this.shopOpen = this.homeOpen = this.questOpen = this.helpOpen = this.bagOpen = this.gardenOpen = this.cafeOpen = this.officeOpen = this.busOpen = this.bankOpen = this.cookOpen = this.uniOpen = this.musicOpen = this.chapterOpen = this.dilemmaOpen = this.giftOpen = false;
+      ['shopModal', 'homeModal', 'questModal', 'helpModal', 'bagModal', 'gardenModal', 'cafeModal', 'officeModal', 'busModal', 'bankModal', 'cookModal', 'uniModal', 'musicModal', 'chapterModal', 'dilemmaModal', 'giftModal', 'interactPrompt'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
       });
+    }
+
+    // ───────── v13.0: Kader Kavşağı (Open-World Moral Crossroads) ─────────
+    spawnDailyDilemma(forceNew = false) {
+      if (this.chapters && this.chapters.ch && this.chapters.ch.final) {
+        this.activeDilemma = null;
+        return;
+      }
+      if (!forceNew && this.activeDilemma && !this.activeDilemma.resolved) return;
+      const pool = (YD.DILEMMAS || []).filter((d) => !Array.isArray(d.chapters) || d.chapters.includes(this.chapterIdx));
+      if (!pool.length) { this.activeDilemma = null; return; }
+      let candidates = pool.filter((d) => !this.seenDilemmas.has(d.id));
+      if (!candidates.length) candidates = pool;
+      const picked = candidates[(this.day * 7 + this.chapterIdx * 3 + this.dilemmasResolved) % candidates.length];
+      const spots = YD.DILEMMA_SPOTS || [{ id: 'spot_plaza', x: 2310, y: 1585, label: ['Meydan', 'Plaza'] }];
+      // On Day 1 spawn right in Central Plaza so players discover the mechanic effortlessly!
+      const spotIdx = (this.day <= 1 && this.dilemmasResolved === 0)
+        ? 0
+        : ((this.day + this.dilemmasResolved) % spots.length);
+      const spot = spots[spotIdx];
+      this.activeDilemma = {
+        id: picked.id,
+        icon: picked.icon || '⚖️',
+        title: picked.title,
+        desc: picked.desc,
+        choices: picked.choices,
+        spotLabel: spot.label,
+        x: spot.x,
+        y: spot.y,
+        resolved: false
+      };
+    }
+
+    toggleDilemma(open) {
+      this.closeAllModals();
+      if (open && (!this.activeDilemma || this.activeDilemma.resolved)) return;
+      this.dilemmaOpen = open;
+      const modal = document.getElementById('dilemmaModal');
+      if (modal) modal.classList.toggle('hidden', !open);
+      if (open) this.renderDilemmaModal();
+    }
+
+    renderDilemmaModal() {
+      const dl = this.activeDilemma;
+      if (!dl) return;
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      const L = (pair) => Array.isArray(pair) ? (isEn ? pair[1] : pair[0]) : String(pair || '');
+      const hdrEl = document.getElementById('dilemmaModalTitle');
+      if (hdrEl) hdrEl.textContent = `${dl.icon} ${L(dl.title)}`;
+      const closeEl = document.getElementById('btnCloseDilemma');
+      if (closeEl) closeEl.textContent = isEn ? 'LATER [ESC]' : 'SONRA [ESC]';
+      const subEl = document.getElementById('dilemmaLocBadge');
+      if (subEl) {
+        const v = this.vicdan || 0;
+        subEl.textContent = isEn
+          ? `📍 ${L(dl.spotLabel)}  ·  ⚖️ Conscience: ${v > 0 ? '+' : ''}${v} (Heaven ≥ ${YD.VICDAN_HEAVEN})`
+          : `📍 ${L(dl.spotLabel)}  ·  ⚖️ Vicdan: ${v > 0 ? '+' : ''}${v} (Cennet ≥ ${YD.VICDAN_HEAVEN})`;
+      }
+      const descEl = document.getElementById('dilemmaDesc');
+      if (descEl) descEl.textContent = L(dl.desc);
+
+      const box = document.getElementById('dilemmaChoicesGrid');
+      if (!box) return;
+      const frag = document.createDocumentFragment();
+      (dl.choices || []).forEach((ch, idx) => {
+        const costNeeded = ch.money < 0 ? Math.abs(ch.money) : 0;
+        const energyNeeded = ch.energy < 0 ? Math.abs(ch.energy) : 0;
+        const canAfford = this.money >= costNeeded && this.energy >= energyNeeded;
+        const tags = [];
+        if (ch.money) {
+          const sign = ch.money > 0 ? '+' : '-';
+          const mFmt = YD.fmtMoney ? YD.fmtMoney(Math.abs(ch.money)) : `₺${Math.abs(ch.money)}`;
+          tags.push({ txt: `${sign}${mFmt}`, cls: ch.money > 0 ? 'pos' : 'warn' });
+        }
+        if (ch.energy) {
+          tags.push({ txt: `${ch.energy > 0 ? '+' : ''}${ch.energy} ⚡`, cls: ch.energy > 0 ? 'pos' : 'warn' });
+        }
+        if (ch.vicdan) {
+          tags.push({
+            txt: `${ch.vicdan > 0 ? '+' : ''}${ch.vicdan} ⚖️ ${isEn ? 'Conscience' : 'Vicdan'}`,
+            cls: ch.vicdan > 0 ? 'pos' : 'neg'
+          });
+        }
+        if (ch.heartBonus > 0) {
+          tags.push({ txt: `+${ch.heartBonus} ❤️ ${isEn ? 'Local Friend' : 'Dostluk'}`, cls: 'pos' });
+        }
+        if (ch.bagAdd && YD.BAG_ITEMS[ch.bagAdd]) {
+          tags.push({ txt: `+1 ${YD.BAG_ITEMS[ch.bagAdd].icon}`, cls: 'pos' });
+        }
+        if (ch.xp) tags.push({ txt: `+${ch.xp} XP`, cls: 'neutral' });
+
+        const tagRow = makeEl('div', { className: 'dilemma-tags' },
+          ...tags.map((t) => makeEl('span', { className: `dilemma-tag ${t.cls}` }, t.txt))
+        );
+
+        const card = makeEl('button', {
+          type: 'button',
+          className: `dilemma-choice-card ${!canAfford ? 'disabled' : ''}`,
+          dataset: { choiceIdx: String(idx) },
+          disabled: !canAfford,
+          onClick: canAfford ? () => this.resolveDilemmaChoice(idx) : null
+        },
+          makeEl('div', { className: 'dilemma-choice-head' },
+            makeEl('kbd', { className: 'rpg-keycap' }, String(idx + 1)),
+            makeEl('span', { className: 'dilemma-choice-label' }, L(ch.label))
+          ),
+          tagRow,
+          !canAfford ? makeEl('div', { className: 'dilemma-lack' },
+            costNeeded > this.money
+              ? (isEn ? `Requires ${YD.fmtMoney ? YD.fmtMoney(costNeeded) : costNeeded}` : `En az ₺${costNeeded} nakit gerekiyor`)
+              : (isEn ? `Requires ${energyNeeded} Energy` : `En az ${energyNeeded} Enerji gerekiyor`)
+          ) : null
+        );
+        frag.appendChild(card);
+      });
+      box.replaceChildren(frag);
+    }
+
+    resolveDilemmaChoice(idx) {
+      const dl = this.activeDilemma;
+      if (!dl || dl.resolved) return;
+      const ch = dl.choices && dl.choices[idx];
+      if (!ch) return;
+      const costNeeded = ch.money < 0 ? Math.abs(ch.money) : 0;
+      const energyNeeded = ch.energy < 0 ? Math.abs(ch.energy) : 0;
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      if (this.money < costNeeded || this.energy < energyNeeded) {
+        this.popup(this.player.x, this.player.y - 34, isEn ? 'Not enough cash or energy!' : 'Nakit veya enerji yetersiz!', '#ef4444');
+        return;
+      }
+
+      dl.resolved = true;
+      this.seenDilemmas.add(dl.id);
+      this.dilemmasResolved++;
+      if (ch.money) this.money = Math.max(0, this.money + ch.money);
+      if (ch.energy) this.energy = Math.max(0, Math.min(100, this.energy + ch.energy));
+      if (ch.happy) this.happiness = Math.max(0, Math.min(100, this.happiness + ch.happy));
+      if (ch.bagAdd && YD.BAG_ITEMS[ch.bagAdd]) {
+        this.bag[ch.bagAdd] = (this.bag[ch.bagAdd] || 0) + 1;
+      }
+      if (ch.vicdan && this.chapters) {
+        this.chapters.addVicdan(ch.vicdan, ch.vicdanKey || (ch.vicdan > 0 ? 'help' : 'selfish'));
+      }
+      let befriendedName = null;
+      if (ch.heartBonus > 0 && Array.isArray(this.npcs) && this.npcs.length) {
+        const candidates = this.npcs.filter((n) => !n.afterlife && (this.npcHearts[n.name] || 0) < 5);
+        const pickNpc = candidates.length ? candidates[this.dilemmasResolved % candidates.length] : this.npcs[0];
+        if (pickNpc && !pickNpc.afterlife) {
+          const prev = this.npcHearts[pickNpc.name] || 0;
+          this.npcHearts[pickNpc.name] = Math.min(5, prev + ch.heartBonus);
+          befriendedName = this.chapters ? this.chapters.displayName(pickNpc) : pickNpc.name;
+        }
+      }
+      if (ch.xp) this.addXp(ch.xp);
+      this.toggleDilemma(false);
+
+      if (ch.vicdan >= 0) this.audio.levelUp();
+      else this.audio.coin();
+      this.burst(this.player.x, this.player.y, ch.vicdan >= 0 ? '#fde047' : '#ef4444', 24);
+
+      const L = (pair) => Array.isArray(pair) ? (isEn ? pair[1] : pair[0]) : String(pair || '');
+      const vSign = ch.vicdan > 0 ? `+${ch.vicdan}` : String(ch.vicdan || 0);
+      const heartMsg = befriendedName ? ` · ❤️ ${befriendedName}` : '';
+      this.popup(
+        this.player.x,
+        this.player.y - 38,
+        `⚖️ ${vSign} ${isEn ? 'Conscience' : 'Vicdan'}${heartMsg}`,
+        ch.vicdan >= 0 ? '#4ade80' : '#f87171'
+      );
+      this.showToast(`${dl.icon} ${L(ch.note)}`);
+      this.advanceQuest('q_dilemma', 1);
+      this.checkAchievements();
+      this.saveGame();
+    }
+
+    // ───────── v13.0: Dost İkramı (NPC Gifting & Keepsakes) ─────────
+    hasGiftableItem() {
+      const gv = YD.GIFT_VALUES || {};
+      return Object.keys(gv).some((k) => (this.bag[k] || 0) > 0);
+    }
+
+    findNearestGiftableNpc(maxDist = 92) {
+      let best = null, bestD = maxDist;
+      for (const npc of (this.npcs || [])) {
+        if (npc.afterlife) continue;
+        const d = Math.hypot(this.player.x - npc.x, this.player.y - npc.y);
+        if (d < bestD) { bestD = d; best = npc; }
+      }
+      return best;
+    }
+
+    tryQuickGiftNearbyNpc() {
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      const npc = this.findNearestGiftableNpc(98);
+      if (!npc) {
+        this.say(this.player, isEn ? 'Walk closer to a friend to offer a gift! 🎁' : 'İkram vermek için bir dostuna yaklaş! 🎁', 2.4);
+        return;
+      }
+      this.openGiftForNpc(npc);
+    }
+
+    openGiftForNpc(npc) {
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      if (!npc || npc.afterlife) return;
+      if (this.chapters && this.chapters.giftedToday.has(npc.name)) {
+        this.say(npc, isEn ? 'Thank you! One gift a day is already more than enough ❤️' : 'Bugünkü ikramın için çok teşekkürler, mahcup ediyorsun! ❤️', 2.8);
+        return;
+      }
+      if (!this.hasGiftableItem()) {
+        this.say(this.player, isEn ? 'No food, crops, or crystals in my bag [C] to gift yet!' : 'Çantamda [C] ikram edebileceğim yemek, meyve veya kristal yok!', 2.6);
+        return;
+      }
+      this.giftTargetNpc = npc;
+      this.toggleGiftModal(true);
+    }
+
+    toggleGiftModal(open) {
+      this.closeAllModals();
+      if (open && !this.giftTargetNpc) return;
+      this.giftOpen = open;
+      const modal = document.getElementById('giftModal');
+      if (modal) modal.classList.toggle('hidden', !open);
+      if (open) this.renderGiftModal();
+    }
+
+    renderGiftModal() {
+      const npc = this.giftTargetNpc;
+      if (!npc) return;
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      const disp = this.chapters ? this.chapters.displayName(npc) : npc.name;
+      const h = this.npcHearts[npc.name] || 0;
+      const titleEl = document.getElementById('giftModalTitle');
+      if (titleEl) titleEl.textContent = isEn ? `🎁 OFFER GIFT TO ${disp.toUpperCase()}` : `🎁 ${disp.toUpperCase()} İÇİN İKRAM SEÇ`;
+      const closeEl = document.getElementById('btnCloseGift');
+      if (closeEl) closeEl.textContent = isEn ? 'CLOSE [ESC]' : 'KAPAT [ESC]';
+      const subEl = document.getElementById('giftStatusBanner');
+      if (subEl) {
+        const heartsStr = h > 0 ? '❤️'.repeat(Math.min(5, h)) : '🤍';
+        subEl.textContent = isEn
+          ? `${disp} · Current Bond: ${heartsStr} (${h}/5) — Reach 5❤️ to unlock Best-Friend Keepsake perks!`
+          : `${disp} · Mevcut Dostluk: ${heartsStr} (${h}/5) — 5❤️ Can Dostu olunca kalıcı Yadigâr güçleri açılır!`;
+      }
+
+      const grid = document.getElementById('giftItemsGrid');
+      if (!grid) return;
+      const gv = YD.GIFT_VALUES || {};
+      const keys = Object.keys(gv).filter((k) => (this.bag[k] || 0) > 0);
+      if (!keys.length) {
+        grid.replaceChildren(makeEl('div', { className: 'shop-item', style: { justifyContent: 'center', color: '#94a3b8' } },
+          isEn ? 'Your backpack has no giftable items right now.' : 'Çantanda şu an ikram edilebilir ürün yok.'
+        ));
+        return;
+      }
+      const frag = document.createDocumentFragment();
+      keys.forEach((k) => {
+        const info = YD.BAG_ITEMS[k];
+        const meta = gv[k];
+        const itemName = YD.tr ? YD.tr(info.name) : info.name;
+        const rewardDesc = isEn
+          ? `+${meta.hearts} ❤️ Bond  ·  +${meta.vicdan} ⚖️ Conscience  ·  +${meta.xp} XP`
+          : `+${meta.hearts} ❤️ Dostluk  ·  +${meta.vicdan} ⚖️ Vicdan  ·  +${meta.xp} XP`;
+        frag.appendChild(makeEl('div', { className: 'shop-item' },
+          makeEl('div', { style: { fontSize: '24px' } }, info.icon),
+          makeEl('div', { style: { flex: '1', minWidth: '0' } },
+            makeEl('div', { style: { fontWeight: '800', color: '#f8fafc' } },
+              `${itemName} `,
+              makeEl('span', { style: { color: '#fde047' } }, `x${this.bag[k]}`)
+            ),
+            makeEl('div', { style: { fontSize: '11px', color: '#86efac' } }, rewardDesc)
+          ),
+          makeEl('button', {
+            type: 'button',
+            className: 'hud-btn gold',
+            dataset: { giftKey: k },
+            onClick: () => this.giveGiftToNpc(npc, k)
+          }, isEn ? '🎁 GIFT' : '🎁 İKRAM ET')
+        ));
+      });
+      grid.replaceChildren(frag);
+    }
+
+    giveGiftToNpc(npc, itemKey) {
+      const meta = YD.GIFT_VALUES && YD.GIFT_VALUES[itemKey];
+      const info = YD.BAG_ITEMS && YD.BAG_ITEMS[itemKey];
+      if (!npc || !meta || !info || !(this.bag[itemKey] > 0)) return;
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      this.bag[itemKey]--;
+      this.giftsGiven++;
+      if (this.chapters) {
+        this.chapters.giftedToday.add(npc.name);
+        this.chapters.addVicdan(meta.vicdan, 'gift');
+      }
+      const prevH = this.npcHearts[npc.name] || 0;
+      const nextH = Math.min(5, prevH + meta.hearts);
+      this.npcHearts[npc.name] = nextH;
+      this.happiness = Math.min(100, this.happiness + meta.happy);
+      this.addXp(meta.xp);
+      this.toggleGiftModal(false);
+
+      this.audio.levelUp();
+      this.burst(npc.x, npc.y, '#f472b6', 22);
+      const disp = this.chapters ? this.chapters.displayName(npc) : npc.name;
+      const itemLabel = YD.tr ? YD.tr(info.name) : info.name;
+      this.say(
+        npc,
+        isEn
+          ? `${info.icon} ${itemLabel}?! That\'s so thoughtful, ${this.playerName}! Thank you from the bottom of my heart!`
+          : `${info.icon} ${itemLabel} mi?! Çok ince düşüncelisin ${this.playerName}, gönlüne sağlık!`,
+        4.4
+      );
+      this.popup(
+        npc.x,
+        npc.y - 38,
+        `🎁 +${meta.hearts} ❤️ · +${meta.vicdan} ⚖️ ${isEn ? 'Conscience' : 'Vicdan'}`,
+        '#f9a8d4'
+      );
+      if (nextH >= 5 && prevH < 5) {
+        const bf = this.getBestFriendCount();
+        this.showToast(isEn
+          ? `🌟 ${disp} is now your Best Friend (5❤️)! Keepsake Tier ${Math.min(3, bf)} active!`
+          : `🌟 ${disp} artık Can Dostun (5❤️)! Yadigâr Gücü (Seviye ${Math.min(3, bf)}) açıldı!`);
+      }
+      this.checkAchievements();
+      this.saveGame();
     }
 
     toggleShop(open)   { this.closeAllModals(); this.shopOpen = open;   document.getElementById('shopModal').classList.toggle('hidden', !open);   if (open) this.renderShop(); }
@@ -2268,6 +2633,7 @@ window.YasamDunya = window.YasamDunya || {};
       if (k === 'crystal' && this.dailyEventIdx === 3) mult *= 1.6;
       if (['tomato', 'strawberry', 'sunflower', 'berry', 'mushroom'].includes(k) && this.uniCerts.has('cert_agri')) mult *= 1.35;
       if (['grilled', 'soup', 'pie', 'feast'].includes(k) && this.uniCerts.has('cert_culinary')) mult *= 1.35;
+      if (this.getBestFriendCount() >= 2) mult *= 1.15;
       return Math.round(info.sell * mult);
     }
 
@@ -2275,6 +2641,8 @@ window.YasamDunya = window.YasamDunya || {};
       const grid = document.getElementById('bagGrid');
       if (!grid) return;
       const nearFire = Math.hypot(this.player.x - this.world.campfire.x, this.player.y - this.world.campfire.y) < 110;
+      const nearNpc = this.scene === 'world' ? this.findNearestGiftableNpc(115) : null;
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
       const keys = Object.keys(YD.BAG_ITEMS).filter((k) => (this.bag[k] || 0) > 0);
       if (keys.length === 0) {
         grid.replaceChildren(makeEl(
@@ -2289,6 +2657,7 @@ window.YasamDunya = window.YasamDunya || {};
         const info = YD.BAG_ITEMS[k];
         const qty = this.bag[k];
         const sellVal = this.getBagSellValue(k);
+        const canGiftHere = !!(nearNpc && YD.GIFT_VALUES && YD.GIFT_VALUES[k] && !(this.chapters && this.chapters.giftedToday.has(nearNpc.name)));
         const statText = k === 'petfood'
           ? 'Sokak & orman hayvanlarını [E] ile besle!'
           : `${info.hunger > 0 ? `+${info.hunger} Tokluk ` : ''}${info.energy > 0 ? `+${info.energy} Enerji` : ''}`;
@@ -2315,6 +2684,11 @@ window.YasamDunya = window.YasamDunya || {};
                 this.renderBag(); this.saveGame();
               }
             }, 'YE') : null,
+            canGiftHere ? makeEl('button', {
+              className: 'hud-btn gold',
+              dataset: { giftBag: k },
+              onClick: () => this.giveGiftToNpc(nearNpc, k)
+            }, isEn ? '🎁 GIFT' : '🎁 İKRAM') : null,
             (k === 'fish' && nearFire) ? makeEl('button', {
               className: 'hud-btn gold',
               dataset: { grill: 'fish' },
@@ -2486,7 +2860,7 @@ window.YasamDunya = window.YasamDunya || {};
         const Q_ICONS = {
           q_animals: '🐾', q_cook: '🍳', q_photo: '📸', q_uni: '🎓', q_forest: '🍄',
           q_fish: '🎣', q_garden: '🌱', q_cafe: '☕', q_delivery: '📦', q_island: '🏝️',
-          q_mountain: '🏔️', q_park: '🏃', q_work: '💼', q_swim: '🏊'
+          q_mountain: '🏔️', q_park: '🏃', q_work: '💼', q_swim: '🏊', q_dilemma: '⚖️'
         };
         const qFrag = document.createDocumentFragment();
         // Show active quests first, completed quests cleanly below
@@ -2540,7 +2914,9 @@ window.YasamDunya = window.YasamDunya || {};
       this.fishing.active = true;
       this.fishing.pos = 0.05; this.fishing.dir = 1;
       this.fishing.speed = this.inventory.has('rod') ? 1.25 : 1.65;
-      document.getElementById('fishSweetZone').style.width = this.inventory.has('rod') ? '24%' : '15%';
+      const bfWide = this.getBestFriendCount() >= 2 ? 1.2 : 1.0;
+      const basePct = this.inventory.has('rod') ? 24 : 15;
+      document.getElementById('fishSweetZone').style.width = `${Math.round(basePct * bfWide)}%`;
       document.getElementById('fishingBarWrap').classList.remove('hidden');
       this.audio.splash();
       this.completeStarterTask('st_fish');
@@ -2554,7 +2930,8 @@ window.YasamDunya = window.YasamDunya || {};
     resolveFishingAttempt() {
       if (!this.fishing.active) return;
       const dist = Math.abs(this.fishing.pos - 0.5);
-      const sweetHalf = this.inventory.has('rod') ? 0.12 : 0.075;
+      const bfWide = this.getBestFriendCount() >= 2 ? 1.2 : 1.0;
+      const sweetHalf = (this.inventory.has('rod') ? 0.12 : 0.075) * bfWide;
       const bonus = ((this.weatherIdx === 1 || this.weatherIdx === 2) ? 1.35 : 1.0) * (this.dailyEventIdx === 1 ? 2.0 : 1.0);
 
       this.stopFishing();
@@ -2591,6 +2968,16 @@ window.YasamDunya = window.YasamDunya || {};
       const p = this.player;
       let best = null, bestScore = Infinity;
       const offer = (score, obj) => { if (score < bestScore) { bestScore = score; best = obj; } };
+
+      if (this.activeDilemma && !this.activeDilemma.resolved) {
+        const dl = this.activeDilemma;
+        const d = Math.hypot(p.x - dl.x, p.y - dl.y);
+        if (d < 68) {
+          const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+          const t = Array.isArray(dl.title) ? (isEn ? dl.title[1] : dl.title[0]) : dl.title;
+          offer(d - 6, { kind: 'dilemma', ref: dl, text: `[E] ⚖️ ${isEn ? 'Crossroads' : 'Kader Kavşağı'}: ${t}` });
+        }
+      }
 
       for (const plot of this.world.gardenPlots) {
         const d = Math.hypot(p.x - plot.x, p.y - plot.y);
@@ -2670,6 +3057,10 @@ window.YasamDunya = window.YasamDunya || {};
       const p = this.player;
       const bonusMult = this.inventory.has('sisyphus') ? 1.4 : 1.0;
 
+      if (target.kind === 'dilemma') {
+        this.toggleDilemma(true);
+        return;
+      }
       if (target.kind === 'garden') {
         const plot = target.ref;
         if (!plot.crop) {
@@ -2945,6 +3336,7 @@ window.YasamDunya = window.YasamDunya || {};
       if (this.fishing.active) this.stopFishing();
       if (this.barista.active) this.finishBaristaShift(true);
       if (this.hasOpenModal()) this.closeAllModals();
+      this.spawnDailyDilemma(true);
       this.audio.sleep();
 
       // Passive Daily Cafe Profit if player owns the cafe!
@@ -2954,6 +3346,10 @@ window.YasamDunya = window.YasamDunya || {};
         this.money += profit;
         this.cafeTotalEarned += profit;
         extraMsg += ` • ☕ Kafe +₺${profit}`;
+      }
+      if (this.getBestFriendCount() >= 3) {
+        this.money += 60;
+        extraMsg += ' • 🌟 Dost Bereketi +₺60';
       }
       // Daily Bank Interest (8% base, 12% with Ekonomi & Finans Diploması)!
       if (this.bankBalance >= 15) {
@@ -3393,6 +3789,19 @@ window.YasamDunya = window.YasamDunya || {};
         return true;
       }
 
+      // PRIORITY 3.5: Active Kader Kavşağı (Crossroads Moral Encounter — Vicdan Ajanı)
+      if (this.activeDilemma && !this.activeDilemma.resolved) {
+        const dl = this.activeDilemma;
+        const d = this.steerAutoPilotTo(dl.x, dl.y, dt, '⚖️ VİCDAN AJANI', 'Haritadaki Kader Kavşağı ikilemine doğru ilerliyor...');
+        if (d < 48 && this.autoPilot.actionCd <= 0) {
+          const c0 = dl.choices && dl.choices[0];
+          const can0 = c0 && this.money >= (c0.money < 0 ? Math.abs(c0.money) : 0) && this.energy >= (c0.energy < 0 ? Math.abs(c0.energy) : 0) + 15;
+          this.resolveDilemmaChoice(can0 ? 0 : 1);
+          this.autoPilot.actionCd = 0.8;
+        }
+        return true;
+      }
+
       // PRIORITY 4: Daily University Scholarship Quiz, Wishing Fountain & Bank ATM Compound Interest (Kariyer & Finans Ajanı)
       if (!this.quizDoneToday) {
         const d = this.steerAutoPilotTo(2762, 2060, dt, '🎓 AKADEMİ AJANI', 'Üniversite Günlük Burs Sınavına (+₺150) gidiyor...');
@@ -3716,7 +4125,8 @@ window.YasamDunya = window.YasamDunya || {};
           }
         }
         const sunnyBonus = (this.weatherIdx === 0 && (this.seasonIdx === 0 || this.seasonIdx === 1)) ? 0.8 : 1.0;
-        this.energy = Math.max(0, this.energy - (sprinting ? 2.2 : (p.swimming ? 1.4 : 0.4)) * sunnyBonus * dt);
+        const bfDrain = this.getBestFriendCount() >= 3 ? 0.75 : 1.0;
+        this.energy = Math.max(0, this.energy - (sprinting ? 2.2 : (p.swimming ? 1.4 : 0.4)) * sunnyBonus * bfDrain * dt);
       }
 
       // Express Delivery countdown & automatic arrival detection!
@@ -3950,8 +4360,10 @@ window.YasamDunya = window.YasamDunya || {};
 
       if (H.buff) {
         const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+        const bf = this.getBestFriendCount();
         let buffTxt = '';
         if (this.dailyEventIdx === 1) buffTxt = isEn ? '🎉 2x Beach' : '🎉 2x Sahil';
+        else if (bf >= 1) buffTxt = isEn ? `🌟 ${bf}× Keepsake` : `🌟 ${bf}× Yadigâr`;
         else if (w.id === 'storm') buffTxt = isEn ? '⚡ +35% Fish' : '⚡ +35% Balık';
         else if (w.id === 'rain') buffTxt = isEn ? '🌧️ Auto-Water' : '🌧️ Oto-Sulama';
         else if (w.id === 'clear' && (this.seasonIdx === 0 || this.seasonIdx === 1)) buffTxt = isEn ? '☀️ +20% Energy' : '☀️ +20% Enerji';

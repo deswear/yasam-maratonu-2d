@@ -588,22 +588,23 @@
   YD.CHAPTER_NPC_NAMES = Object.keys(firstSeen);
   YD.CHAPTER_REUNION_KEYS = [];
   YD.CHAPTERS.forEach((ch, idx) => ch.npcs.forEach((n) => { if (n.recurring) YD.CHAPTER_REUNION_KEYS.push(`${idx}:${n.name}`); }));
-  YD.VICDAN_KEYS = ['friend', 'reunion', 'animal', 'help', 'charity', 'rude', 'neglect', 'self'];
-  YD.CHAPTER_STAT_KEYS = ['q_fish', 'q_work', 'q_delivery', 'q_uni', 'q_photo', 'q_cook', 'q_cafe', 'q_animals', 'q_garden', 'reunions'];
+  YD.VICDAN_KEYS = ['friend', 'reunion', 'animal', 'help', 'charity', 'gift', 'rude', 'neglect', 'self', 'selfish'];
+  YD.CHAPTER_STAT_KEYS = ['q_fish', 'q_work', 'q_delivery', 'q_uni', 'q_photo', 'q_cook', 'q_cafe', 'q_animals', 'q_garden', 'q_dilemma', 'reunions'];
 
   const QUEST_WORDS = {
     q_fish: T('Balık tut', 'Catch fish'), q_work: T('Vardiya çalış', 'Work shifts'),
     q_delivery: T('Kurye teslimatı yap', 'Complete deliveries'), q_uni: T('Üniversitede sınav geç', 'Pass a university exam'),
     q_photo: T('Fotoğraf çek', 'Take photos'), q_cook: T('Yemek pişir', 'Cook meals'),
     q_cafe: T('Barista vardiyası yap', 'Do barista shifts'), q_animals: T('Hayvan sev / besle', 'Pet or feed animals'),
-    q_garden: T('Bahçede hasat yap', 'Harvest crops')
+    q_garden: T('Bahçede hasat yap', 'Harvest crops'), q_dilemma: T('Kader Kavşağı seçimi yap', 'Resolve Life Crossroads')
   };
 
   const VICDAN_LABELS = {
     friend: T('🤝 Dostluk', '🤝 Friendship'), reunion: T('🫂 Vefa (eski dostlar)', '🫂 Loyalty (old friends)'),
     animal: T('🐾 Hayvan sevgisi', '🐾 Kindness to animals'), help: T('📦 Yardımseverlik', '📦 Helping others'),
-    charity: T('🪙 Hayır / Bağış', '🪙 Charity'), rude: T('📣 Kabalık', '📣 Rudeness'),
-    neglect: T('💔 Unutulan dostlar', '💔 Forgotten friends'), self: T('😵 Kendini ihmal', '😵 Self-neglect')
+    charity: T('🪙 Hayır / Bağış', '🪙 Charity'), gift: T('🎁 Cömertlik / İkram', '🎁 Generosity / Gifts'),
+    rude: T('📣 Kabalık', '📣 Rudeness'), neglect: T('💔 Unutulan dostlar', '💔 Forgotten friends'),
+    self: T('😵 Kendini ihmal', '😵 Self-neglect'), selfish: T('💸 Çıkarcılık', '💸 Selfishness')
   };
 
   const UI = {
@@ -641,6 +642,7 @@
     constructor(game) {
       this.g = game;
       this.talkedToday = new Set();
+      this.giftedToday = new Set();
       this.lastRudeAt = 0;
       this.completeAnnounced = false;
     }
@@ -808,9 +810,18 @@
     promptText(npc) {
       const h = this.hearts(npc.name);
       const heartsTxt = h > 0 ? '❤️'.repeat(Math.min(5, h)) : '';
+      const canGift = !npc.afterlife && !this.giftedToday.has(npc.name)
+        && this.g.hasGiftableItem && this.g.hasGiftableItem();
+      if (canGift && this.talkedToday.has(npc.name)) {
+        const lbl = this.lang() === 'en' ? 'Offer Gift' : 'İkram / Hediye Ver';
+        return `[E] 🎁 ${lbl}: ${this.displayName(npc)} ${heartsTxt}`.trim();
+      }
       let txt = `[E] 💬 ${this.displayName(npc)} · ${this.tierName(h)} ${heartsTxt}`.trim();
       const pastH = npc.knowsVia ? this.hearts(npc.knowsVia) : h;
       if (npc.recurring && !this.isReunited(npc.name) && pastH > 0) txt += ` · ${this.L(UI.knowsYou)}`;
+      if (canGift && (typeof window === 'undefined' || window.innerWidth > 760)) {
+        txt += this.lang() === 'en' ? ' · [Q] 🎁 Gift' : ' · [Q] 🎁 İkram';
+      }
       return txt;
     }
 
@@ -844,6 +855,11 @@
         return;
       }
       const name = npc.name;
+      // Second [E] / tap on the same day opens the Gift drawer directly when carrying items (mobile-friendly!)
+      if (this.talkedToday.has(name) && !this.giftedToday.has(name) && g.hasGiftableItem && g.hasGiftableItem() && g.openGiftForNpc) {
+        g.openGiftForNpc(npc);
+        return;
+      }
       let h = this.hearts(name);
       let line = null, dur = 3.6;
 
@@ -875,6 +891,8 @@
           if (nextH === 3 && h < 3) {
             g.money += 50;
             g.popup(npc.x, npc.y - 34, this.lang() === 'en' ? '❤️ Friendship gift: +$50!' : '❤️ Dostluk Hediyesi: +₺50!', '#f472b6');
+          } else if (nextH === 5 && h < 5) {
+            g.popup(npc.x, npc.y - 38, this.lang() === 'en' ? '🌟 BEST FRIEND KEEPSAKE UNLOCKED!' : '🌟 CAN DOSTU YADİGÂRI AÇILDI!', '#fde047');
           }
         }
         if (!line) line = this.tierLine(npc, nextH);
@@ -887,6 +905,7 @@
 
     onNewDay(fainted) {
       this.talkedToday.clear();
+      this.giftedToday.clear();
       if (fainted) this.addVicdan(-1, 'self');
     }
 
@@ -905,6 +924,7 @@
       g.chapterStats = {};
       if (g.chapterPhotos) g.chapterPhotos.clear();
       this.talkedToday.clear();
+      this.giftedToday.clear();
       const nextCh = this.ch;
       if (nextCh.final) {
         g.ending = (g.vicdan || 0) >= YD.VICDAN_HEAVEN ? 'heaven' : 'hell';
@@ -918,6 +938,7 @@
       g.player.x = 2062; g.player.y = 1540; g.player.vx = 0; g.player.vy = 0;
       g.cam.x = g.player.x; g.cam.y = g.player.y; g.interpPrev = null;
       this.enter();
+      if (g.spawnDailyDilemma) g.spawnDailyDilemma(true);
       if (g.audio && g.audio.timeWarp) g.audio.timeWarp();
       g.burst(g.player.x, g.player.y, nextCh.final ? '#fde047' : '#38bdf8', 34);
       const th = this.theme();
@@ -974,7 +995,7 @@
       const goalBox = document.getElementById('chapterGoals');
       if (goalBox) {
         const frag = document.createDocumentFragment();
-        const GOAL_ICO = { friends: '🤝', money: '💰', reunions: '🫂', q_fish: '🎣', q_work: '💼', q_delivery: '📦', q_uni: '🎓', q_photo: '📸', q_cook: '🍳', q_cafe: '☕', q_animals: '🐾', q_garden: '🌱' };
+        const GOAL_ICO = { friends: '🤝', money: '💰', reunions: '🫂', q_fish: '🎣', q_work: '💼', q_delivery: '📦', q_uni: '🎓', q_photo: '📸', q_cook: '🍳', q_cafe: '☕', q_animals: '🐾', q_garden: '🌱', q_dilemma: '⚖️' };
         (ch.goals || []).forEach((gl) => {
           const p = this.goalProgress(gl);
           const done = p.cur >= p.n;
@@ -1040,6 +1061,27 @@
           list.appendChild(el('span', `chapter-vicdan-chip ${val < 0 ? 'neg' : 'pos'}`, `${this.L(VICDAN_LABELS[k])} ${val > 0 ? '+' : ''}${val}`));
         }
         frag.appendChild(list);
+
+        const bfCount = g.getBestFriendCount ? g.getBestFriendCount() : 0;
+        const isEn = this.lang() === 'en';
+        const perksWrap = el('div', 'keepsake-banner');
+        const perksHdr = isEn
+          ? `🌟 Best-Friend Keepsakes (5❤️ Friends: ${bfCount}) — Gift items with [Q] or 2nd [E]`
+          : `🌟 Can Dostu Yadigârları (5❤️ Dost: ${bfCount}) — Dostlarına [Q] veya 2. [E] ile ikram ver`;
+        perksWrap.appendChild(el('div', 'keepsake-hdr', perksHdr));
+        const perksRow = el('div', 'chapter-vicdan-list');
+        const tierDefs = [
+          { need: 1, tr: '🍀 1× Can Dostu: +%15 XP', en: '🍀 1× Best Friend: +15% XP' },
+          { need: 2, tr: '🎣 2× Can Dostu: Geniş Altın Olta & +%15 Satış', en: '🎣 2× Best Friend: Wider Fishing Gold & +15% Sales' },
+          { need: 3, tr: '⚡ 3× Can Dostu: -%25 Enerji Kaybı & Sabah +₺60', en: '⚡ 3× Best Friend: -25% Energy Drain & +$60/Morning' }
+        ];
+        tierDefs.forEach((td) => {
+          const active = bfCount >= td.need;
+          perksRow.appendChild(el('span', `chapter-vicdan-chip ${active ? 'pos' : ''}`, `${active ? '✓ ' : '🔒 '}${isEn ? td.en : td.tr}`));
+        });
+        perksWrap.appendChild(perksRow);
+        frag.appendChild(perksWrap);
+
         if (ch.final) frag.appendChild(el('div', `chapter-verdict ${g.ending === 'hell' ? 'hell' : 'heaven'}`, this.L(g.ending === 'hell' ? UI.verdictHell : UI.verdictHeaven)));
         vBox.replaceChildren(frag);
       }
@@ -1065,4 +1107,5 @@
   }
 
   YD.ChapterSystem = ChapterSystem;
+  YD.CHAPTER_UI = UI;
 })(window.YasamDunya);

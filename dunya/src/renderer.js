@@ -169,6 +169,7 @@ window.YasamDunya = window.YasamDunya || {};
       this.drawCars(ctx, game.world, nightAlpha > 0.14 || weather.id !== 'clear');
 
       if (game.pastEcho && !game.pastEcho.claimed) this.drawPastEcho(ctx, game.pastEcho, now);
+      if (game.activeDilemma && !game.activeDilemma.resolved) this.drawDilemmaBeacon(ctx, game.activeDilemma, now);
 
       if (game.inventory.has('car') && !game.player.inCar && game.parkedCar) {
         this.drawPlayerCar(ctx, game.parkedCar.x, game.parkedCar.y, game.parkedCar.angle, false);
@@ -1062,6 +1063,56 @@ window.YasamDunya = window.YasamDunya || {};
       ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(echo.x, echo.y, 14, 0, Math.PI * 2); ctx.fill();
       ctx.font = 'bold 10px "Courier New", monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe135';
       ctx.fillText('✨ GEÇMİŞ YANKIN', echo.x, echo.y - 26);
+      ctx.restore();
+    }
+
+    drawDilemmaBeacon(ctx, dl, now) {
+      if (!this.inView(dl.x, dl.y, 120)) return;
+      const pulse = Math.sin(now * 3.8);
+      const bob = Math.sin(now * 3.2) * 4;
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      ctx.save();
+      ctx.translate(dl.x, dl.y);
+
+      // Pulsing golden-violet crossroads ring on ground
+      const grad = ctx.createRadialGradient(0, 0, 6, 0, 0, 38 + pulse * 4);
+      grad.addColorStop(0, 'rgba(250, 204, 21, 0.38)');
+      grad.addColorStop(0.6, 'rgba(168, 85, 247, 0.22)');
+      grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(0, 0, 38 + pulse * 4, 0, Math.PI * 2); ctx.fill();
+
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.88)';
+      ctx.lineWidth = 2.6;
+      ctx.setLineDash([7, 5]);
+      ctx.lineDashOffset = -now * 18;
+      ctx.beginPath(); ctx.arc(0, 0, 26 + pulse * 2.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Floating emblem medallion
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(0, -10 + bob, 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      ctx.font = '16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(dl.icon || '⚖️', 0, -9 + bob);
+
+      // Crisp overhead pill tag
+      const tag = isEn ? '⚖️ CROSSROADS' : '⚖️ KADER KAVŞAĞI';
+      ctx.font = 'bold 10px system-ui, -apple-system, sans-serif';
+      const tw = ctx.measureText(tag).width + 14;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.75)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-tw / 2, -43 + bob, tw, 16, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(tag, 0, -35 + bob);
       ctx.restore();
     }
 
@@ -2440,6 +2491,18 @@ window.YasamDunya = window.YasamDunya || {};
 
       if (game.pastEcho && !game.pastEcho.claimed) {
         mctx.fillStyle = '#facc15'; mctx.beginPath(); mctx.arc(game.pastEcho.x * sx, game.pastEcho.y * sy, 3.5, 0, Math.PI * 2); mctx.fill();
+      }
+      if (game.activeDilemma && !game.activeDilemma.resolved) {
+        const dx = game.activeDilemma.x * sx, dy = game.activeDilemma.y * sy;
+        mctx.save();
+        mctx.translate(dx, dy);
+        mctx.rotate(Math.PI / 4);
+        mctx.fillStyle = '#fde047';
+        mctx.strokeStyle = '#a855f7';
+        mctx.lineWidth = 1.6;
+        mctx.fillRect(-3.6, -3.6, 7.2, 7.2);
+        mctx.strokeRect(-3.6, -3.6, 7.2, 7.2);
+        mctx.restore();
       }
       if (game.inventory.has('car') && !game.player.inCar && game.parkedCar) {
         mctx.fillStyle = '#06b6d4'; mctx.fillRect(game.parkedCar.x * sx - 3, game.parkedCar.y * sy - 3, 6, 6);
