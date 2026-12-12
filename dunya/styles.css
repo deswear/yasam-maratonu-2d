@@ -336,16 +336,6 @@ canvas#gameCanvas { display: block; width: 100vw; height: 100vh; }
 .shop-buy-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
 .shop-buy-btn.owned { background: linear-gradient(180deg, #22c55e, #16a34a); color: #fff; cursor: default; }
 
-.quest-row {
-  padding: 10px 12px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 9px;
-  font-size: 13px; color: #f1f5f9;
-  display: flex; justify-content: space-between; align-items: center; gap: 8px;
-}
-.quest-row.done { background: rgba(22, 163, 74, 0.16); color: #86efac; text-decoration: line-through; }
-
 .help-grid {
   display: grid; grid-template-columns: 1fr 1fr; gap: 7px; font-size: 12px;
 }
