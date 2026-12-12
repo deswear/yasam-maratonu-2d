@@ -170,6 +170,7 @@ window.YasamDunya = window.YasamDunya || {};
 
       if (game.pastEcho && !game.pastEcho.claimed) this.drawPastEcho(ctx, game.pastEcho, now);
       if (game.activeDilemma && !game.activeDilemma.resolved) this.drawDilemmaBeacon(ctx, game.activeDilemma, now);
+      if (game.rushOffer && !(game.delivery && game.delivery.active)) this.drawRushOfferBeacon(ctx, game.rushOffer, now);
 
       if (game.inventory.has('car') && !game.player.inCar && game.parkedCar) {
         this.drawPlayerCar(ctx, game.parkedCar.x, game.parkedCar.y, game.parkedCar.angle, false);
@@ -248,6 +249,9 @@ window.YasamDunya = window.YasamDunya || {};
 
       this.drawSpeechBubbles(ctx, game);
       this.drawPopups(ctx, game.popups);
+      if (game.skillCheck && game.skillCheck.active) {
+        this.drawSkillCanvasBar(ctx, game.player.x, game.player.y - 54, game.skillCheck);
+      }
 
       ctx.restore();
 
@@ -1116,6 +1120,81 @@ window.YasamDunya = window.YasamDunya || {};
       ctx.restore();
     }
 
+    drawRushOfferBeacon(ctx, rush, now) {
+      if (!rush || !this.inView(rush.pickupX, rush.pickupY, 130)) return;
+      const pulse = Math.sin(now * 5.6);
+      const bob = Math.sin(now * 4.4) * 4;
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      ctx.save();
+      ctx.translate(rush.pickupX, rush.pickupY);
+
+      const grad = ctx.createRadialGradient(0, 0, 5, 0, 0, 40 + pulse * 5);
+      grad.addColorStop(0, 'rgba(56, 189, 248, 0.44)');
+      grad.addColorStop(0.6, 'rgba(250, 204, 21, 0.25)');
+      grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(0, 0, 40 + pulse * 5, 0, Math.PI * 2); ctx.fill();
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.8;
+      ctx.setLineDash([8, 5]);
+      ctx.lineDashOffset = -now * 28;
+      ctx.beginPath(); ctx.arc(0, 0, 27 + pulse * 2.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(0, -10 + bob, 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      ctx.font = '16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('⚡', 0, -9 + bob);
+
+      const mStr = YD.fmtMoney ? YD.fmtMoney(rush.reward) : `₺${rush.reward}`;
+      const tag = isEn ? `⚡ RUSH COURIER (+${mStr})` : `⚡ ACİL TESLİMAT (+${mStr})`;
+      ctx.font = 'bold 10px system-ui, -apple-system, sans-serif';
+      const tw = ctx.measureText(tag).width + 14;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(-tw / 2, -44 + bob, tw, 16, 8);
+      else ctx.rect(-tw / 2, -44 + bob, tw, 16);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillText(tag, 0, -36 + bob);
+      ctx.restore();
+    }
+
+    drawSkillCanvasBar(ctx, x, y, sc) {
+      if (!sc || !sc.active) return;
+      const w = 112, h = 13;
+      const left = x - w / 2;
+      ctx.save();
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(left - 3, y - 3, w + 6, h + 6);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(left, y, w, h);
+      const gStart = Math.max(0, sc.center - sc.greenHalf);
+      const gEnd = Math.min(1, sc.center + sc.greenHalf);
+      ctx.fillStyle = '#16a34a';
+      ctx.fillRect(left + gStart * w, y, Math.max(2, (gEnd - gStart) * w), h);
+      const sStart = Math.max(0, sc.center - sc.goldHalf);
+      const sEnd = Math.min(1, sc.center + sc.goldHalf);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(left + sStart * w, y, Math.max(2, (sEnd - sStart) * w), h);
+      const cx = left + Math.max(0, Math.min(1, sc.pos)) * w;
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(cx - 2.5, y - 3, 5, h + 6);
+      ctx.strokeRect(cx - 2.5, y - 3, 5, h + 6);
+      ctx.restore();
+    }
+
     drawCharacter(ctx, c, isPlayer, swimming, onBike, now, game) {
       ctx.save(); ctx.translate(c.x, c.y);
       if (swimming) {
@@ -1130,8 +1209,13 @@ window.YasamDunya = window.YasamDunya || {};
         ctx.restore(); return;
       }
 
-      // Subtle golden ground halo under recurring old friends who haven't been greeted yet
-      if (!isPlayer && game && game.chapters && c.recurring && !game.chapters.isReunited(c.name)) {
+      const isActiveLedgerNpc = !isPlayer && c.isLedgerNpc && game && (game.ledgerStage || 0) === c.ledgerStep;
+      if (isActiveLedgerNpc) {
+        const pulse = 24 + Math.sin(now * 5.2) * 3.5;
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.88)';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath(); ctx.arc(0, 2, pulse, 0, Math.PI * 2); ctx.stroke();
+      } else if (!isPlayer && game && game.chapters && c.recurring && !game.chapters.isReunited(c.name)) {
         const pastH = c.knowsVia ? game.chapters.hearts(c.knowsVia) : game.chapters.hearts(c.name);
         if (pastH > 0) {
           const pulse = 22 + Math.sin(now * 4.5) * 3.5;
@@ -1196,9 +1280,9 @@ window.YasamDunya = window.YasamDunya || {};
 
       // Hair color variety + elder silver hair
       const nm = c.name || '';
-      const isElder = /Hoca|Teyze|Amca|Schmidt/.test(nm);
+      const isElder = /Hoca|Teyze|Amca|Schmidt|Usta/.test(nm);
       const isChef = /Köfteci|Dönerci|Simitçi|Kahveci/.test(nm);
-      const isSailor = /Balıkçı|Kaptan/.test(nm);
+      const isSailor = /Balıkçı|Kaptan|Reis/.test(nm);
       const isPainter = /Ressam/.test(nm);
       const hairPal = ['#451a03', '#78350f', '#1e1b18', '#92400e', '#b45309'];
       let hIdx = 0;
@@ -1240,14 +1324,30 @@ window.YasamDunya = window.YasamDunya || {};
         const pw = Math.max(58, tw + 14), ph = 17;
         const px = c.x - pw / 2, py = c.y - 38;
         ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
-        ctx.strokeStyle = hearts >= 3 ? 'rgba(244, 114, 182, 0.85)' : 'rgba(255, 255, 255, 0.24)';
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = isActiveLedgerNpc ? '#facc15' : (hearts >= 3 ? 'rgba(244, 114, 182, 0.85)' : 'rgba(255, 255, 255, 0.24)');
+        ctx.lineWidth = isActiveLedgerNpc ? 2 : 1.4;
         ctx.beginPath();
         if (ctx.roundRect) ctx.roundRect(px, py, pw, ph, 8);
         else ctx.rect(px, py, pw, ph);
         ctx.fill(); ctx.stroke();
         ctx.fillStyle = hearts >= 3 ? '#fbcfe8' : '#fde047';
         ctx.fillText(fullLabel, c.x, py + 12);
+
+        if (isActiveLedgerNpc) {
+          const bob = Math.sin(now * 4.5) * 3;
+          const qTxt = `📜 USTA DEFTERİ (${(game.ledgerStage || 0) + 1}/3)`;
+          const qTw = ctx.measureText(qTxt).width + 14;
+          const qx = c.x - qTw / 2, qy = py - 21 + bob;
+          ctx.fillStyle = 'rgba(120, 53, 15, 0.94)';
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(qx, qy, qTw, 16, 8);
+          else ctx.rect(qx, qy, qTw, 16);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fef08a';
+          ctx.fillText(qTxt, c.x, qy + 11.5);
+        }
         ctx.restore();
       }
     }
@@ -2171,6 +2271,9 @@ window.YasamDunya = window.YasamDunya || {};
       // Indoor popups & particles
       this.drawParticles(ctx, game.particles);
       this.drawPopups(ctx, game.popups);
+      if (game.skillCheck && game.skillCheck.active) {
+        this.drawSkillCanvasBar(ctx, hp.x, hp.y - 44, game.skillCheck);
+      }
       ctx.restore();
 
       if (game.cameraFlash > 0) {
@@ -2503,6 +2606,28 @@ window.YasamDunya = window.YasamDunya || {};
         mctx.fillRect(-3.6, -3.6, 7.2, 7.2);
         mctx.strokeRect(-3.6, -3.6, 7.2, 7.2);
         mctx.restore();
+      }
+      if (game.rushOffer && !(game.delivery && game.delivery.active)) {
+        const rx = game.rushOffer.pickupX * sx, ry = game.rushOffer.pickupY * sy;
+        mctx.fillStyle = '#38bdf8';
+        mctx.strokeStyle = '#fde047';
+        mctx.lineWidth = 1.6;
+        mctx.beginPath();
+        mctx.arc(rx, ry, 4.2, 0, Math.PI * 2);
+        mctx.fill();
+        mctx.stroke();
+      }
+      if ((game.ledgerStage || 0) < 3 && Array.isArray(game.npcs)) {
+        const activeNpc = game.npcs.find((n) => n.isLedgerNpc && n.ledgerStep === (game.ledgerStage || 0));
+        if (activeNpc) {
+          mctx.fillStyle = '#f59e0b';
+          mctx.strokeStyle = '#fef08a';
+          mctx.lineWidth = 1.5;
+          mctx.beginPath();
+          mctx.arc(activeNpc.x * sx, activeNpc.y * sy, 3.8, 0, Math.PI * 2);
+          mctx.fill();
+          mctx.stroke();
+        }
       }
       if (game.inventory.has('car') && !game.player.inCar && game.parkedCar) {
         mctx.fillStyle = '#06b6d4'; mctx.fillRect(game.parkedCar.x * sx - 3, game.parkedCar.y * sy - 3, 6, 6);

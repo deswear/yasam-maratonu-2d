@@ -226,7 +226,10 @@ window.YasamDunya = window.YasamDunya || {};
     { id: 'q_park',     title: 'Yeşil Parkta Spor Yap veya Dinlen',                 target: 1, rewardMoney: 95,  rewardXp: 35 },
     { id: 'q_work',     title: 'Şehirde 1 Vardiya Çalış',                           target: 1, rewardMoney: 150, rewardXp: 45 },
     { id: 'q_swim',     title: 'Turkuaz Denizde Yüz',                               target: 1, rewardMoney: 110, rewardXp: 35 },
-    { id: 'q_dilemma',  title: 'Haritada 2 Kader Kavşağı Olayında Seçim Yap',       target: 2, rewardMoney: 185, rewardXp: 60 }
+    { id: 'q_dilemma',  title: 'Haritada 2 Kader Kavşağı Olayında Seçim Yap',       target: 2, rewardMoney: 185, rewardXp: 60 },
+    { id: 'q_mastery',  title: 'Ustalık Barında 2 Kez Altın Bölge Yakala',          target: 2, rewardMoney: 190, rewardXp: 60 },
+    { id: 'q_rush',     title: 'Haritada 1 ⚡ Acil Teslimat Meydan Okuması Tamamla', target: 1, rewardMoney: 220, rewardXp: 70 },
+    { id: 'q_ledger',   title: 'Yan Hikâye: Kayıp Usta Defteri Zincirini Tamamla',  target: 1, rewardMoney: 260, rewardXp: 90 }
   ];
 
   YD.STARTER_TASKS = [
@@ -304,7 +307,11 @@ window.YasamDunya = window.YasamDunya || {};
     { id: 'ach_echo',       icon: '✨', name: '4D Efsanesi',       desc: 'Geçmiş benlik yankına dokun' },
     { id: 'ach_rich',       icon: '💰', name: 'Zengin Yaşam',      desc: '₺1.000 birikime ulaş' },
     { id: 'ach_crossroads', icon: '⚖️', name: 'Kader Yolcusu',     desc: '3 Kader Kavşağı ikileminde karar ver' },
-    { id: 'ach_gift',       icon: '🎁', name: 'Cömert Gönül',      desc: 'Dostlarına 3 kez hediye veya ikram ver' }
+    { id: 'ach_gift',       icon: '🎁', name: 'Cömert Gönül',      desc: 'Dostlarına 3 kez hediye veya ikram ver' },
+    { id: 'ach_mastery',    icon: '⚡', name: 'Altın Refleks',     desc: 'Ustalık Barında x3 Kombo Serisine ulaş' },
+    { id: 'ach_rush',       icon: '⏱️', name: 'Yıldırım Kurye',    desc: 'Zamana karşı ⚡ Acil Teslimat tamamla' },
+    { id: 'ach_ledger',     icon: '🏅', name: 'Usta Mührü',        desc: 'Kayıp Usta Defteri yan hikâyesini tamamla' },
+    { id: 'ach_hard_rent',  icon: '🔥', name: 'Zorlu Maratoncu',   desc: 'Zorlu Maraton modunda kiranı zamanında öde' }
   ];
 
   YD.GIFT_VALUES = {
@@ -557,5 +564,247 @@ window.YasamDunya = window.YasamDunya || {};
     { name: 'Dağcı Alp',       zone: 'mountain', x: 2155, y: 420,  color: '#06b6d4', lines: ['Karlı Zirveye hoş geldin! [F] tuşuyla zirve manzarasının fotoğrafını çek!', 'Duraklardan otobüse veya yoldan geçen taksilere binebilirsin!', 'Zirvenin efsanesi oldun!'] },
     { name: 'Koşucu Deniz',    zone: 'park',     x: 3720, y: 1730, color: '#f97316', lines: ['Üniversitede burs sınavına girip uzmanlık diplomaları alabilirsin!', 'Park göletinde ördekleri beslemek ve fotoğraf çekmek mutluluğu uçuruyor!', 'Harika bir kondisyonun var!'] },
     { name: 'Antikacı Bilge',  zone: 'city',     x: 2740, y: 1050, color: '#9333ea', lines: ['Şehir meydanındaki Dilek Çeşmesinde dilek tutmayı unutma...', 'Dünkü rotanda yürüyen altın yankına dokunmayı unutma!', 'Zamanın sırrını çözdün gezgin!'] }
+  ];
+
+  // ───────────────────────── v14.0: GAMEPLAY DEPTH, ECONOMY & MASTERY ─────────────────────────
+  YD.DIFFICULTIES = {
+    normal: {
+      id: 'normal',
+      icon: '🌿',
+      name: ['Normal', 'Normal'],
+      short: ['🌿 Normal', '🌿 Normal'],
+      desc: ['Dengeli kira, klasik yaşam temposu', 'Balanced rent & classic life pace'],
+      rentMult: 1.0,
+      needDrainMult: 1.0,
+      skillSpeedMult: 1.0,
+      skillGreenHalf: 0.21,
+      skillGoldHalf: 0.075,
+      rushTimeSec: 43,
+      rewardMult: 1.0,
+      xpMult: 1.0
+    },
+    hard: {
+      id: 'hard',
+      icon: '🔥',
+      name: ['🔥 Zorlu Maraton', '🔥 Hard Marathon'],
+      short: ['🔥 Zorlu', '🔥 Hard'],
+      desc: ['x1.55 Kira & Fatura, hızlı Ustalık Barı, +%30 XP & +%18 Kazanç!', 'x1.55 Rent & Bills, faster Skill Bar, +30% XP & +18% Pay!'],
+      rentMult: 1.55,
+      needDrainMult: 1.45,
+      skillSpeedMult: 1.34,
+      skillGreenHalf: 0.175,
+      skillGoldHalf: 0.06,
+      rushTimeSec: 36,
+      rewardMult: 1.18,
+      xpMult: 1.30
+    }
+  };
+
+  // City-scaled 3-day Rent & Kitchen Living Bill per Life Chapter (Tekirdağ → İstanbul → Berlin → NY → Tekirdağ → Afterlife)
+  YD.RENT_CYCLE_DAYS = 3;
+  YD.RENT_STRESS_ENERGY_CAP = 72;
+  YD.CHAPTER_RENTS = [125, 260, 390, 540, 190, 0];
+
+  // Live Daily City Market / Stock Fluctuations (📈 Surge x1.6 vs 📉 Glut x0.75)
+  YD.CITY_MARKETS = [
+    {
+      id: 'mkt_fish_boom',
+      trend: 'up',
+      icon: '📈',
+      badge: ['📈 Balık Fırsatı x1.6', '📈 Fish Surge x1.6'],
+      desc: [
+        'Deniz ürünlerine yüksek talep! Balıkçılık & balık satışı x1.6, tarım/pazar x0.85',
+        'High seafood demand! Fishing & fish sales x1.6, crop/market sales x0.85'
+      ],
+      mults: { fish: 1.6, sell: 0.85, work: 1.0, courier: 1.0 }
+    },
+    {
+      id: 'mkt_courier_boom',
+      trend: 'up',
+      icon: '📈',
+      badge: ['📈 Kurye Fırsatı x1.6', '📈 Courier Surge x1.6'],
+      desc: [
+        'Şehirde teslimat patlaması! Acil & Ekspres Kurye x1.6, masa başı vardiya x0.8',
+        'City logistics boom! Rush & Express Courier x1.6, desk shifts x0.8'
+      ],
+      mults: { fish: 1.0, sell: 1.0, work: 0.8, courier: 1.6 }
+    },
+    {
+      id: 'mkt_harvest_boom',
+      trend: 'up',
+      icon: '📈',
+      badge: ['📈 Pazar Fırsatı x1.6', '📈 Market Surge x1.6'],
+      desc: [
+        'Gurme yemek, bahçe hasadı & kristal satışı x1.6! Sahilde balık bolluğu x0.75',
+        'Gourmet dishes, crops & crystals sell at x1.6! Pier fish glut x0.75'
+      ],
+      mults: { fish: 0.75, sell: 1.6, work: 1.0, courier: 1.0 }
+    },
+    {
+      id: 'mkt_work_boom',
+      trend: 'up',
+      icon: '📈',
+      badge: ['📈 Mesai Fırsatı x1.6', '📈 Shift Surge x1.6'],
+      desc: [
+        'Şirketler mesai primi dağıtıyor! İş & Barista x1.6, çanta satışları x0.8',
+        'Overtime bonus wave! Work & Barista shifts x1.6, bag sales x0.8'
+      ],
+      mults: { fish: 1.0, sell: 0.8, work: 1.6, courier: 1.1 }
+    },
+    {
+      id: 'mkt_glut_market',
+      trend: 'down',
+      icon: '📉',
+      badge: ['📉 Pazar Bolluğu x0.75', '📉 Supply Glut x0.75'],
+      desc: [
+        'Tezgâhlar doldu taştı (Satış x0.75, Balık x0.85); ama Kurye işleri x1.4 kazandırır!',
+        'Market stalls flooded (Sales x0.75, Fish x0.85); Courier runs pay x1.4!'
+      ],
+      mults: { fish: 0.85, sell: 0.75, work: 1.05, courier: 1.4 }
+    },
+    {
+      id: 'mkt_glut_work',
+      trend: 'down',
+      icon: '📉',
+      badge: ['📉 Durgun Mesai x0.75', '📉 Slow Shifts x0.75'],
+      desc: [
+        'Ofis mesaileri durgun (İş x0.75); balıkçılık x1.45 ve ürün satışı x1.35 değerlendi!',
+        'Office shifts slow (Work x0.75); fishing x1.45 & bag sales x1.35 are hot!'
+      ],
+      mults: { fish: 1.45, sell: 1.35, work: 0.75, courier: 0.9 }
+    }
+  ];
+
+  // Interactive Skill-Check Timing Mini-Game Zones & Pure Evaluator
+  YD.SKILL_ZONES = {
+    gold:  { id: 'gold',  mult: 1.75, extraFatigue: 0,  happyDelta: 8,  color: '#fde047', label: ['🌟 KRİTİK USTALIK!', '🌟 CRITICAL MASTERY!'] },
+    green: { id: 'green', mult: 1.15, extraFatigue: 0,  happyDelta: 3,  color: '#4ade80', label: ['✅ İYİ İŞ!', '✅ GOOD WORK!'] },
+    red:   { id: 'red',   mult: 0.55, extraFatigue: 10, happyDelta: -6, color: '#f87171', label: ['💥 SAKARLIK!', '💥 FUMBLE!'] }
+  };
+
+  YD.evaluateSkillBar = (pos, center = 0.5, goldHalf = 0.075, greenHalf = 0.21) => {
+    const p = Math.max(0, Math.min(1, Number(pos) || 0));
+    const c = Math.max(0.15, Math.min(0.85, Number(center) || 0.5));
+    const dist = Math.abs(p - c);
+    if (dist <= goldHalf) return YD.SKILL_ZONES.gold;
+    if (dist <= greenHalf) return YD.SKILL_ZONES.green;
+    return YD.SKILL_ZONES.red;
+  };
+
+  // Map-Spawned Timed Rush Courier ("⚡ Acil Teslimat") Dispatch Spots
+  YD.RUSH_PICKUP_SPOTS = [
+    { id: 'rp_plaza',  x: 2415, y: 1625, label: ['⚡ Meydan Acil Kurye', '⚡ Plaza Rush Dispatch'] },
+    { id: 'rp_harbor', x: 2215, y: 2525, label: ['⚡ Sahil Acil Kurye',  '⚡ Harbor Rush Dispatch'] },
+    { id: 'rp_campus', x: 2945, y: 1920, label: ['⚡ Kampüs Acil Kurye', '⚡ Campus Rush Dispatch'] },
+    { id: 'rp_north',  x: 2215, y: 1065, label: ['⚡ Kuzey Acil Kurye',  '⚡ North Rush Dispatch'] }
+  ];
+
+  // 3-Stage Side Story Chain: "Kayıp Usta Defteri / The Master's Lost Ledger"
+  // Connects Kemal Usta (City Workshop) -> Rüstem Reis (Lighthouse Coast) -> Ayşe Teyze (Forest Cabin)
+  YD.MASTER_SEAL_BONUS = {
+    incomeMult: 1.20,
+    goldZoneMult: 1.25,
+    rentDiscount: 0.85
+  };
+
+  YD.LEDGER_NPCS = [
+    {
+      name: 'Kemal Usta',
+      en: 'Master Kemal',
+      ledgerStep: 0,
+      zone: 'city',
+      x: 2545,
+      y: 1565,
+      color: '#d97706',
+      lines: {
+        s: ['Evlat! Dedemin deri ciltli Usta Defteri fırtınada rıhtım sandıklarına karıştı...', 'Kid! My grandfather\'s leather Master Ledger slipped into the harbor crates during the gale...'],
+        a: ['Deniz Feneri kıyısındaki Rüstem Reis dalgalardan eski bir sandık çıkarmış!', 'Captain Rüstem down by the Lighthouse salvaged an old chest from the waves!'],
+        f: ['Usta Defteri sayesinde el emeğinin bereketi bir başka olur.', 'With the Master\'s Ledger restored, honest craft shines brighter than ever.'],
+        b: ['Usta Mührü artık seninle evlat — alın terin hep altın olsun!', 'The Master\'s Seal is yours now, kid — may your craft always strike gold!']
+      }
+    },
+    {
+      name: 'Rüstem Reis',
+      en: 'Captain Rüstem',
+      ledgerStep: 1,
+      zone: 'beach',
+      x: 4135,
+      y: 2860,
+      color: '#0369a1',
+      lines: {
+        s: ['Fener nöbetinde kemiklerim buz kesti... Dalgalardan tuzlu bir deri defter kurtardım!', 'Night watch by the lighthouse chilled my bones... I pulled a salt-soaked leather ledger from the surf!'],
+        a: ['Mürekkebi dağılmadan Kuzey Ormanı\'ndaki Ayşe Teyze\'ye yetiştir!', 'Hurry to Auntie Ayşe in the Northern Forest before the walnut ink fades!'],
+        f: ['Denizci sözü mühür gibidir, o defteri iyi korudun!', 'A mariner\'s word is iron — you guarded that ledger well!'],
+        b: ['Rüzgârın hep pruvandan değil, pupandan essin usta!', 'May fair winds always fill your sails, young master!']
+      }
+    },
+    {
+      name: 'Ayşe Teyze',
+      en: 'Auntie Ayşe',
+      ledgerStep: 2,
+      zone: 'forest',
+      x: 1185,
+      y: 1320,
+      color: '#15803d',
+      lines: {
+        s: ['Orman bitkileriyle solmuş ceviz mürekkebini canlandırabilirim yavrum.', 'With wild forest herbs I can revive faded walnut ink, my dear.'],
+        a: ['Kemal Usta\'nın dedesi bu sayfaları alın teriyle yazmıştı.', 'Master Kemal\'s grandfather penned these pages with lifelong devotion.'],
+        f: ['Usta Mührü\'nü hak ettin — hem elin mahir hem kalbin temiz!', 'You earned the Master\'s Seal — skilled hands and a pure heart!'],
+        b: ['Ne zaman yolun ormana düşerse ıhlamurum kaynıyor yavrum.', 'Whenever your path crosses the woods, my linden tea is brewing, dear.']
+      }
+    }
+  ];
+
+  YD.LOST_LEDGER_STAGES = [
+    {
+      stage: 0,
+      npcName: 'Kemal Usta',
+      title: ['Bölüm 1/3 · Atölyeden Kaybolan Sır', 'Part 1/3 · The Workshop\'s Missing Secret'],
+      desc: [
+        'Kemal Usta\'nın dedesinden kalan asırlık "Kayıp Usta Defteri", lodos fırtınasında liman sandıklarıyla birlikte sürüklenmiş. Kemal Usta, Deniz Feneri kıyısında nöbet tutan eski denizci Rüstem Reis\'in iz bulduğunu duydu.',
+        'Master Kemal\'s heirloom leather notebook — "The Master\'s Lost Ledger" — washed away with harbor crates during a gale. Old mariner Captain Rüstem near the Lighthouse spotted wreckage ashore.'
+      ],
+      reqItems: [],
+      altCost: 0,
+      btnItem: ['📜 İzi Sür & Görevi Kabul Et', '📜 Follow the Lead & Accept'],
+      rewardMoney: 65,
+      rewardXp: 35,
+      vicdan: 2,
+      nextHint: ['Deniz Feneri kıyısındaki Rüstem Reis\'i bul (Güneydoğu Sahili)', 'Find Captain Rüstem near the Lighthouse (Southeast Coast)']
+    },
+    {
+      stage: 1,
+      npcName: 'Rüstem Reis',
+      title: ['Bölüm 2/3 · Fener Kıyısında Tuzlu Sandık', 'Part 2/3 · Salt-Soaked Chest at the Lighthouse'],
+      desc: [
+        'Rüstem Reis defteri kayalıklardan kurtarmış ama gece nöbetinde tir tir titriyor. Ona çantandan sıcak bir yemek/balık ikram et (veya ₺45 ile sıcak balıkçı çorbası ısmarla) ki ıslak defteri sana emanet etsin!',
+        'Captain Rüstem rescued the ledger from the rocks, but he\'s freezing on watch. Share 1 fish or cooked meal from your bag (or buy him hot soup for $45) to receive the damp ledger!'
+      ],
+      reqItems: ['feast', 'soup', 'grilled', 'pie', 'goldfish', 'fish'],
+      altCost: 45,
+      btnItem: ['🍲 Çantadan Balık/Yemek İkram Et & Defteri Al', '🍲 Share Fish/Meal from Bag & Take Ledger'],
+      btnCoin: ['🍵 Sıcak Çorba Ismarla (-₺45) & Defteri Al', '🍵 Buy Hot Fisherman\'s Soup (-$45) & Take Ledger'],
+      rewardMoney: 100,
+      rewardXp: 50,
+      vicdan: 2,
+      nextHint: ['Kuzey Ormanı Kulübesi önündeki Ayşe Teyze\'ye götür', 'Bring the damp ledger to Auntie Ayşe by the Forest Cabin']
+    },
+    {
+      stage: 2,
+      npcName: 'Ayşe Teyze',
+      title: ['Bölüm 3/3 · Ceviz Mürekkebi & Usta Mührü', 'Part 3/3 · Walnut Ink & The Master\'s Seal'],
+      desc: [
+        'Tuzlu su defterin sayfalarını soldurmuş! Ayşe Teyze orman özleriyle yazıları kurtarabilir. Çantandan 1 orman meyvesi/mantar/ürün ver (veya ₺35 bitkisel karışım al) ve üç dostu birleştirip kalıcı "🏅 Usta Mührü"nü kazan!',
+        'Saltwater blurred the ancient pages! Auntie Ayşe can restore the ink using woodland extracts. Provide 1 forest berry/mushroom/crop from your bag (or $35 herbal mix) to unlock the permanent "🏅 Master\'s Seal"!'
+      ],
+      reqItems: ['mushroom', 'berry', 'sunflower', 'strawberry', 'tomato'],
+      altCost: 35,
+      btnItem: ['🌿 Çantadan Orman Bitkisi Ver & Mührü Aç!', '🌿 Give Forest Herb from Bag & Unlock Seal!'],
+      btnCoin: ['🧪 Bitkisel Öz Karışımı Al (-₺35) & Mührü Aç!', '🧪 Buy Herbal Extract (-$35) & Unlock Seal!'],
+      rewardMoney: 220,
+      rewardXp: 90,
+      vicdan: 3,
+      nextHint: ['🏅 Usta Mührü Aktif: +%20 Kazanç, +%25 Altın Bar Bölgesi, -%15 Kira!', '🏅 Master\'s Seal Active: +20% Earnings, +25% Gold Bar Zone, -15% Rent!']
+    }
   ];
 })(window.YasamDunya);

@@ -13,7 +13,7 @@
   <meta property="og:title" content="Life Marathon: Open World — 60 FPS Cozy Browser Life Sim" />
   <meta property="og:description" content="Explore 6 biomes, pet & feed street animals, drive an EV car with honking traffic, sail to Treasure Island, cook gourmet meals, decorate your walkable home & enjoy 8 procedural Web Audio soundtracks!" />
   <meta property="og:type" content="website" />
-  <meta property="og:image" content="https://deswear.github.io/yasam-maratonu-2d/dunya/og-cover.jpg?v=13.0" />
+  <meta property="og:image" content="https://deswear.github.io/yasam-maratonu-2d/dunya/og-cover.jpg?v=14.0" />
   <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -21,12 +21,12 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Life Marathon: Open World — 60 FPS Cozy Browser Life Sim" />
   <meta name="twitter:description" content="Play free in your browser — 6 biomes, honking traffic, street pets, walkable home, procedural Web Audio radio & optional Auto-Pilot AI!" />
-  <meta name="twitter:image" content="https://deswear.github.io/yasam-maratonu-2d/dunya/og-cover.jpg?v=13.0" />
+  <meta name="twitter:image" content="https://deswear.github.io/yasam-maratonu-2d/dunya/og-cover.jpg?v=14.0" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" href="dunya/icon.png?v=13.0" />
-  <link rel="apple-touch-icon" href="dunya/icon.png?v=13.0" />
+  <link rel="icon" type="image/png" href="dunya/icon.png?v=14.0" />
+  <link rel="apple-touch-icon" href="dunya/icon.png?v=14.0" />
   <title>Life Marathon: Open World — 60 FPS Browser Life Sim (EN / TR)</title>
-  <link rel="stylesheet" href="dunya/styles.css?v=13.0" />
+  <link rel="stylesheet" href="dunya/styles.css?v=14.0" />
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
@@ -36,24 +36,35 @@
        ========================================================================= -->
   <div id="titleModal" class="modal-backdrop">
     <div class="glass-panel title-card">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
-        <div class="title-badge" style="margin:0;">60 FPS AÇIK DÜNYA YAŞAM SİMÜLATÖRÜ</div>
-        <div style="display:flex; gap:5px; flex-shrink:0;">
-          <button class="hud-btn" data-lang-btn="tr" style="padding:4px 8px; font-size:11px; white-space:nowrap;">🇹🇷 TR</button>
-          <button class="hud-btn" data-lang-btn="en" style="padding:4px 8px; font-size:11px; white-space:nowrap;">🇬🇧 EN</button>
+      <div class="title-top-row">
+        <div class="title-badge m-0">60 FPS AÇIK DÜNYA YAŞAM SİMÜLATÖRÜ</div>
+        <div class="lang-btn-pair">
+          <button class="hud-btn lang-mini-btn" data-lang-btn="tr">🇹🇷 TR</button>
+          <button class="hud-btn lang-mini-btn" data-lang-btn="en">🇬🇧 EN</button>
         </div>
       </div>
       <h1 class="title-heading">YAŞAM MARATONU</h1>
       <p class="title-sub">🏔️ Karlı Zirve · 🌲 Kuzey Ormanı · 🏙️ Şehir · 🌳 Yeşil Park · 🌊 Turkuaz Deniz</p>
 
       <div class="custom-row">
-        <label style="font-size:12px; color:#cbd5e1; font-weight:800;">KARAKTER ADIN</label>
+        <label class="custom-lbl" for="inputPlayerName">KARAKTER ADIN</label>
         <input id="inputPlayerName" type="text" maxlength="16" value="Gezgin" class="name-input" />
       </div>
 
-      <div class="custom-row" style="margin-top:10px;">
-        <label style="font-size:12px; color:#cbd5e1; font-weight:800;">CEKET RENGİ</label>
+      <div class="custom-row mt-10">
+        <label class="custom-lbl">CEKET RENGİ</label>
         <div id="colorPickerRow" class="color-picker-row"></div>
+      </div>
+
+      <div class="custom-row mt-10">
+        <label class="custom-lbl">ZORLUK MODU</label>
+        <div class="diff-picker-col">
+          <div class="diff-btn-row">
+            <button type="button" class="hud-btn settings-opt-btn gold" data-diff-btn="normal">🌿 Normal</button>
+            <button type="button" class="hud-btn settings-opt-btn" data-diff-btn="hard">🔥 Zorlu Maraton</button>
+          </div>
+          <div id="diffDescText" class="diff-note">Dengeli kira, klasik yaşam temposu</div>
+        </div>
       </div>
 
       <div class="title-cta-row">
@@ -73,33 +84,36 @@
 
         <!-- TOP-LEFT: SLIM COMPACT NEEDS & WALLET BAR -->
         <div class="glass-panel compact-stats">
-          <div class="mini-stat" title="Sağlık"><span>❤️</span><div class="mini-bar"><div id="statHealthFill" class="stat-fill" style="width:100%; background:#ef4444;"></div></div></div>
-          <div class="mini-stat" title="Enerji"><span>⚡</span><div class="mini-bar"><div id="statEnergyFill" class="stat-fill" style="width:100%; background:#facc15;"></div></div></div>
-          <div class="mini-stat" title="Tokluk"><span>🍔</span><div class="mini-bar"><div id="statHungerFill" class="stat-fill" style="width:95%; background:#fb923c;"></div></div></div>
-          <div class="mini-stat" title="Mutluluk"><span>😊</span><div class="mini-bar"><div id="statHappyFill" class="stat-fill" style="width:90%; background:#38bdf8;"></div></div></div>
+          <div class="mini-stat" title="Sağlık"><span>❤️</span><div class="mini-bar"><div id="statHealthFill" class="stat-fill"></div></div></div>
+          <div class="mini-stat" title="Enerji"><span>⚡</span><div class="mini-bar"><div id="statEnergyFill" class="stat-fill"></div></div></div>
+          <div class="mini-stat" title="Tokluk"><span>🍔</span><div class="mini-bar"><div id="statHungerFill" class="stat-fill"></div></div></div>
+          <div class="mini-stat" title="Mutluluk"><span>😊</span><div class="mini-bar"><div id="statHappyFill" class="stat-fill"></div></div></div>
           <div class="stat-divider"></div>
           <span id="moneyBadge" class="money-text">₺160</span>
           <div class="level-wrap" title="Seviye & XP">
             <span id="levelBadge" class="level-text">LV 1</span>
-            <div class="xp-micro-track"><div id="xpFill" class="xp-micro-fill" style="width:0%;"></div></div>
+            <div class="xp-micro-track"><div id="xpFill" class="xp-micro-fill"></div></div>
           </div>
         </div>
 
-        <!-- TOP-CENTER: SINGLE SLEEK TIME + WEATHER + BIOME + ACTIVE BUFF PILL -->
+        <!-- TOP-CENTER: TIME + WEATHER + BIOME + RENT COUNTDOWN + LIVE CITY MARKET + BUFF -->
         <div class="glass-panel center-pill">
           <span id="clockBadge">🌸 GÜN 1 • YAŞ 20 • 08:00 • ☀️</span>
           <span class="pill-sep">|</span>
-          <span id="biomeBadge" style="color:#38bdf8;">🏙️ ŞEHİR MERKEZİ</span>
+          <span id="biomeBadge">🏙️ ŞEHİR MERKEZİ</span>
+          <button id="rentBadge" type="button" class="economy-chip rent-ok" title="3 Günde Bir Kira &amp; Mutfak Faturası">🏠 Kira: ₺125 (2g)</button>
+          <button id="marketBadge" type="button" class="economy-chip mkt-up" title="Canlı Şehir Piyasası — Detay için tıkla">📈 Balık Fırsatı x1.6</button>
           <span id="buffBadge" class="buff-badge hidden"></span>
         </div>
 
         <!-- TOP-RIGHT: DESKTOP HOTKEY ICON PILLS (Mobile uses dedicated bottom bar!) -->
         <div id="hotkeyBar" class="hotkey-bar">
           <button id="btnChapter" class="icon-pill chapter-pill" title="Hayat Bölümleri [L]">📍 <b id="chapterChip">TEKİRDAĞ 0/4</b></button>
+          <button id="btnDifficultyHud" class="icon-pill" title="Zorluk Modu Değiştir (Normal / Zorlu Maraton)">🌿 <b id="diffHudCode">Normal</b></button>
           <button id="btnAutoPilot" class="icon-pill" title="Otonom Yaşam Swarm / Oto-Pilot [O]">🤖 <b>[O]</b></button>
           <button id="btnBag" class="icon-pill" title="Çanta / Envanter [C]">🎒 <b>[C]</b></button>
-          <button id="btnQuests" class="icon-pill" title="Görevler & Başarımlar [G]">📋 <b>[G]</b></button>
-          <button id="btnShop" class="icon-pill gold" title="Market & Galeri [I]">🛍️ <b>[I]</b></button>
+          <button id="btnQuests" class="icon-pill" title="Görevler &amp; Başarımlar [G]">📋 <b>[G]</b></button>
+          <button id="btnShop" class="icon-pill gold" title="Market &amp; Galeri [I]">🛍️ <b>[I]</b></button>
           <button id="btnMapToggle" class="icon-pill" title="Harita Göster/Gizle [M]">🗺️ <b>[M]</b></button>
           <button id="btnHelp" class="icon-pill" title="Kontroller [K]">⌨️ <b>[K]</b></button>
           <button id="btnLangHud" class="icon-pill" title="Dil Değiştir (TR / EN)">🌐 <b id="langHudCode">TR</b></button>
@@ -114,7 +128,7 @@
             <span class="swarm-dot"></span>
             <span id="swarmRoleBadge" class="swarm-role">🤖 SWARM</span>
             <span id="swarmActionText" class="swarm-task">Otonom karar hesaplanıyor...</span>
-            <button id="btnStopSwarm" class="hud-btn" style="padding:2px 8px; font-size:10px;">DURDUR [O]</button>
+            <button id="btnStopSwarm" class="hud-btn btn-xs">DURDUR [O]</button>
           </div>
 
           <!-- STARTER DISCOVERY GUIDE CARD -->
@@ -127,8 +141,8 @@
                 <button id="btnGuideCollapse" class="guide-mini-action" title="Rehberi Küçült">▾</button>
               </div>
             </div>
-            <div class="guide-progress-track"><div id="guideProgressFill" class="guide-progress-fill" style="width:0%;"></div></div>
-            <div id="guideTaskTitle" class="guide-task-title">🏡 Evine Gir & Odanı Keşfet</div>
+            <div class="guide-progress-track"><div id="guideProgressFill" class="guide-progress-fill"></div></div>
+            <div id="guideTaskTitle" class="guide-task-title">🏡 Evine Gir &amp; Odanı Keşfet</div>
             <div id="guideTaskHint" class="guide-task-hint">Ev kapısına yaklaş ve [E] ile içeri gir</div>
             <div class="guide-foot">
               <span id="guideTaskMeta" class="guide-meta">+₺35 · +20 XP</span>
@@ -143,12 +157,12 @@
           <!-- TEMPORARY FLOATING EVENT / ACHIEVEMENT TOAST -->
           <div id="eventToast" class="glass-panel event-toast hidden"></div>
 
-          <!-- TRANSIENT EXPRESS DELIVERY BANNER -->
+          <!-- TRANSIENT EXPRESS & RUSH COURIER DELIVERY BANNER -->
           <div id="deliveryBanner" class="glass-panel delivery-banner hidden">
             <span id="deliveryTargetText">📦 Hedef: —</span>
-            <span id="deliveryTimerText" style="color:#fde047;">45s</span>
-            <span id="deliveryDistText" style="color:#38bdf8;">— m</span>
-            <button id="btnCancelDelivery" class="hud-btn" style="padding:2px 8px; font-size:10px;">İPTAL</button>
+            <span id="deliveryTimerText">45s</span>
+            <span id="deliveryDistText">— m</span>
+            <button id="btnCancelDelivery" class="hud-btn btn-xs">İPTAL</button>
           </div>
         </div>
       </div>
@@ -162,25 +176,45 @@
         <div id="fishSweetZone" class="fish-sweet-zone"></div>
         <div id="fishCursor" class="fish-cursor"></div>
       </div>
-      <button id="btnFishCatch" class="hud-btn gold" style="margin-top:8px; width:100%;">🎣 ÇEK! [E / SPACE]</button>
+      <button id="btnFishCatch" class="hud-btn gold btn-full-mt8">🎣 ÇEK! [E / SPACE]</button>
+    </div>
+
+    <!-- INTERACTIVE MASTERY SKILL-CHECK TIMING MINI-GAME BAR (v14.0) -->
+    <div id="skillBarWrap" class="glass-panel skill-bar-wrap hidden">
+      <div class="skill-head-row">
+        <span id="skillJobTitle">💼 Ofis Vardiyası Çalış</span>
+        <span id="skillStreakBadge" class="skill-streak-pill">⚡ Seri x0</span>
+      </div>
+      <div class="skill-sub-hint">⚡ USTALIK REFLEKS BARI — Altın bölgede [SPACE] / [E] bas!</div>
+      <div id="skillTrack" class="skill-track">
+        <div id="skillGreenZone" class="skill-green-zone"></div>
+        <div id="skillGoldZone" class="skill-gold-zone"></div>
+        <div id="skillCursor" class="skill-cursor"></div>
+      </div>
+      <div class="skill-legend">
+        <span>🟥 Sakarlık x0.55</span>
+        <span>🟩 İyi İş x1.15</span>
+        <span>🟨 Kritik Ustalık x1.75</span>
+      </div>
+      <button id="btnSkillStop" type="button" class="hud-btn gold btn-full-mt8">⚡ DURDUR! [E / SPACE]</button>
     </div>
 
     <!-- INTERACTIVE BARISTA RUSH MINI-GAME OVERLAY (Only visible during shift!) -->
     <div id="baristaWrap" class="glass-panel barista-wrap hidden">
       <div class="barista-top">
         <span>☕ BARİSTA VARDİYASI</span>
-        <span id="baristaTimer" style="color:#fde047;">25s</span>
-        <span id="baristaScore" style="color:#4ade80;">₺0</span>
-        <span id="baristaCombo" style="color:#f472b6;">x1</span>
+        <span id="baristaTimer">25s</span>
+        <span id="baristaScore">₺0</span>
+        <span id="baristaCombo">x1</span>
       </div>
       <div class="barista-order-box">
-        <div style="font-size:11px; color:#cbd5e1; font-weight:800;">MÜŞTERİ SİPARİŞİ</div>
+        <div class="barista-order-hdr">MÜŞTERİ SİPARİŞİ</div>
         <div id="baristaOrderIcon" class="barista-order-icon">☕</div>
         <div id="baristaOrderName" class="barista-order-name">Espresso</div>
         <div class="barista-patience-track"><div id="baristaPatienceFill" class="barista-patience-fill"></div></div>
       </div>
       <div id="baristaBtns" class="barista-btns"></div>
-      <button id="btnStopBarista" class="hud-btn" style="margin-top:8px; width:100%; font-size:11px;">VARDİYAYI BİTİR [ESC]</button>
+      <button id="btnStopBarista" class="hud-btn btn-full-mt8-sm">VARDİYAYI BİTİR [ESC]</button>
     </div>
 
     <!-- CONTEXTUAL INTERACTION PROMPT -->
@@ -211,85 +245,85 @@
 
   <!-- OFFICE & EXPRESS DELIVERY MODAL ([E] AT OFFICE) -->
   <div id="officeModal" class="modal-backdrop hidden">
-    <div class="glass-panel shop-modal" style="max-width:480px;">
+    <div class="glass-panel shop-modal mw-480">
       <div class="shop-header">
-        <h2 style="margin:0; color:#38bdf8; font-size:20px;">🏢 İŞ MERKEZİ &amp; KURYE</h2>
+        <h2 class="hdr-sky">🏢 İŞ MERKEZİ &amp; KURYE</h2>
         <button id="btnCloseOffice" class="hud-btn">KAPAT [ESC]</button>
       </div>
-      <div id="officeCareerBanner" class="career-banner" style="margin-bottom:10px;"></div>
+      <div id="officeCareerBanner" class="career-banner mb-10"></div>
       <div id="officeActionsGrid" class="shop-grid"></div>
     </div>
   </div>
 
   <!-- BUS / TAXI FAST-TRAVEL MODAL ([E] AT BUS STOP OR PASSING TAXI) -->
   <div id="busModal" class="modal-backdrop hidden">
-    <div class="glass-panel shop-modal" style="max-width:490px;">
+    <div class="glass-panel shop-modal mw-490">
       <div class="shop-header">
-        <h2 id="busModalTitle" style="margin:0; color:#fde047; font-size:18px;">🚏 HIZLI OTOBÜS SEYAHATİ</h2>
+        <h2 id="busModalTitle" class="hdr-18">🚏 HIZLI OTOBÜS SEYAHATİ</h2>
         <button id="btnCloseBus" class="hud-btn">KAPAT [ESC]</button>
       </div>
-      <div id="busModalSub" style="font-size:12px; color:#cbd5e1; margin-bottom:10px;">Bilet sadece <b>₺15</b>! Haritanın dört bir yanına anında git.</div>
+      <div id="busModalSub" class="modal-sub-note">Bilet sadece <b>₺15</b>! Haritanın dört bir yanına anında git.</div>
       <div id="busStopGrid" class="shop-grid"></div>
     </div>
   </div>
 
   <!-- BANK / ATM MODAL ([E] AT CITY ATM) -->
   <div id="bankModal" class="modal-backdrop hidden">
-    <div class="glass-panel shop-modal" style="max-width:460px;">
+    <div class="glass-panel shop-modal mw-460">
       <div class="shop-header">
-        <h2 style="margin:0; color:#38bdf8; font-size:19px;">🏦 ŞEHİR BANKASI &amp; ATM</h2>
+        <h2 class="hdr-sky hdr-19">🏦 ŞEHİR BANKASI &amp; ATM</h2>
         <button id="btnCloseBank" class="hud-btn">KAPAT [ESC]</button>
       </div>
-      <div id="bankBalanceBanner" class="career-banner" style="margin-bottom:10px;"></div>
+      <div id="bankBalanceBanner" class="career-banner mb-10"></div>
       <div id="bankActionsGrid" class="shop-grid"></div>
     </div>
   </div>
 
   <!-- GOURMET KITCHEN & CAMPFIRE COOKING MODAL ([E] AT HOME KITCHEN OR FROM BACKPACK [C]) -->
   <div id="cookModal" class="modal-backdrop hidden">
-    <div class="glass-panel shop-modal" style="max-width:500px;">
+    <div class="glass-panel shop-modal mw-500">
       <div class="shop-header">
-        <h2 style="margin:0; color:#fb923c; font-size:19px;">🍳 ŞEF MUTFAĞI &amp; YEMEK PİŞİR</h2>
+        <h2 class="hdr-orange hdr-19">🍳 ŞEF MUTFAĞI &amp; YEMEK PİŞİR</h2>
         <button id="btnCloseCook" class="hud-btn">KAPAT [ESC]</button>
       </div>
-      <div id="cookStatusBanner" class="career-banner" style="margin-bottom:10px;"></div>
+      <div id="cookStatusBanner" class="career-banner mb-10"></div>
       <div id="cookRecipesGrid" class="shop-grid"></div>
     </div>
   </div>
 
   <!-- UNIVERSITY, CERTIFICATES & SCHOLARSHIP QUIZ MODAL ([E] AT UNIVERSITY) -->
   <div id="uniModal" class="modal-backdrop hidden">
-    <div class="glass-panel shop-modal" style="max-width:520px;">
+    <div class="glass-panel shop-modal mw-520">
       <div class="shop-header">
-        <h2 style="margin:0; color:#2dd4bf; font-size:19px;">🎓 ŞEHİR ÜNİVERSİTESİ &amp; AKADEMİ</h2>
+        <h2 class="hdr-teal hdr-19">🎓 ŞEHİR ÜNİVERSİTESİ &amp; AKADEMİ</h2>
         <button id="btnCloseUni" class="hud-btn">KAPAT [ESC]</button>
       </div>
-      <div id="uniStatusBanner" class="career-banner" style="margin-bottom:10px;"></div>
-      <div id="uniQuizBox" class="career-banner hidden" style="margin-bottom:10px; border-color:#fde047;"></div>
+      <div id="uniStatusBanner" class="career-banner mb-10"></div>
+      <div id="uniQuizBox" class="career-banner hidden"></div>
       <div id="uniActionsGrid" class="shop-grid"></div>
     </div>
   </div>
 
   <!-- ORGANIC GARDEN SEED PICKER MODAL ([E] ON EMPTY PLOT) -->
   <div id="gardenModal" class="modal-backdrop hidden">
-    <div class="glass-panel shop-modal" style="max-width:460px;">
+    <div class="glass-panel shop-modal mw-460">
       <div class="shop-header">
-        <h2 style="margin:0; color:#bef264; font-size:20px;">🌱 TOHUM SEÇ &amp; EK</h2>
+        <h2 class="hdr-lime">🌱 TOHUM SEÇ &amp; EK</h2>
         <button id="btnCloseGarden" class="hud-btn">KAPAT [ESC]</button>
       </div>
-      <div style="font-size:12px; color:#cbd5e1; margin-bottom:10px;">Ektikten sonra <b>[E]</b> ile sularsan <b>2 kat hızlı</b> büyür! Yağmur yağdığında otomatik sulanır.</div>
+      <div class="modal-sub-note">Ektikten sonra <b>[E]</b> ile sularsan <b>2 kat hızlı</b> büyür! Yağmur yağdığında otomatik sulanır.</div>
       <div id="gardenSeedGrid" class="shop-grid"></div>
     </div>
   </div>
 
   <!-- CAFE & BARISTA OWNER MODAL ([E] AT CAFE) -->
   <div id="cafeModal" class="modal-backdrop hidden">
-    <div class="glass-panel shop-modal" style="max-width:480px;">
+    <div class="glass-panel shop-modal mw-480">
       <div class="shop-header">
-        <h2 id="cafeModalTitle" style="margin:0; color:#fde047; font-size:20px;">☕ KAFE &amp; FIRIN</h2>
+        <h2 id="cafeModalTitle">☕ KAFE &amp; FIRIN</h2>
         <button id="btnCloseCafe" class="hud-btn">KAPAT [ESC]</button>
       </div>
-      <div id="cafeStatusBanner" class="career-banner" style="margin-bottom:10px;"></div>
+      <div id="cafeStatusBanner" class="career-banner mb-10"></div>
       <div id="cafeActionsGrid" class="shop-grid"></div>
     </div>
   </div>
@@ -298,7 +332,7 @@
   <div id="bagModal" class="modal-backdrop hidden">
     <div class="glass-panel shop-modal">
       <div class="shop-header">
-        <h2 style="margin:0; color:#fde047; font-size:20px;">🎒 ÇANTAN — YE, PİŞİR VEYA SAT</h2>
+        <h2>🎒 ÇANTAN — YE, PİŞİR VEYA SAT</h2>
         <div class="btn-row">
           <button id="btnOpenCookFromBag" class="hud-btn gold">🍳 ŞEF MUTFAĞI</button>
           <button id="btnCloseBag" class="hud-btn">KAPAT [ESC]</button>
@@ -308,17 +342,18 @@
     </div>
   </div>
 
-  <!-- QUESTS, CAREER & ACHIEVEMENTS MODAL ([G]) -->
+  <!-- QUESTS, CAREER, SIDE STORY & ACHIEVEMENTS MODAL ([G]) -->
   <div id="questModal" class="modal-backdrop hidden">
-    <div class="glass-panel shop-modal" style="width:min(640px,100%);">
+    <div class="glass-panel shop-modal mw-640">
       <div class="shop-header">
-        <h2 style="margin:0; color:#fde047; font-size:20px;">📜 MACERA PANOSU &amp; BAŞARIMLAR</h2>
+        <h2>📜 MACERA PANOSU &amp; BAŞARIMLAR</h2>
         <button id="btnCloseQuests" class="hud-btn">KAPAT [ESC]</button>
       </div>
-      <div id="careerBanner" class="career-banner"></div>
-      <div style="font-size:11px; font-weight:900; color:#38bdf8; margin:10px 0 6px;">AKTİF GÖREVLER</div>
+      <div id="careerBanner" class="career-banner mb-8"></div>
+      <div id="ledgerQuestBanner" class="ledger-banner-card"></div>
+      <div class="sec-hdr-sky">AKTİF GÖREVLER</div>
       <div id="questList" class="quest-modal-list"></div>
-      <div style="font-size:11px; font-weight:900; color:#fde047; margin:14px 0 6px;">🏆 YAŞAM BAŞARIMLARI</div>
+      <div class="sec-hdr-gold">🏆 YAŞAM BAŞARIMLARI</div>
       <div id="achGrid" class="ach-grid"></div>
     </div>
   </div>
@@ -327,7 +362,7 @@
   <div id="chapterModal" class="modal-backdrop hidden">
     <div class="glass-panel shop-modal chapter-modal">
       <div class="shop-header">
-        <h2 id="chapterTitle" style="margin:0; color:#fde047; font-size:20px;">📍 HAYAT BÖLÜMLERİ</h2>
+        <h2 id="chapterTitle">📍 HAYAT BÖLÜMLERİ</h2>
         <span id="chapterAgeBadge" class="chapter-age">Yaş 18</span>
         <button id="btnCloseChapter" class="hud-btn">KAPAT [ESC]</button>
       </div>
@@ -347,12 +382,12 @@
 
   <!-- KADER KAVŞAĞI / MORAL CROSSROADS MODAL ([E] AT WORLD BEACON) -->
   <div id="dilemmaModal" class="modal-backdrop hidden">
-    <div class="glass-panel shop-modal" style="max-width:540px;">
+    <div class="glass-panel shop-modal mw-540">
       <div class="shop-header">
-        <h2 id="dilemmaModalTitle" style="margin:0; color:#fde047; font-size:19px;">⚖️ KADER KAVŞAĞI</h2>
+        <h2 id="dilemmaModalTitle" class="hdr-19">⚖️ KADER KAVŞAĞI</h2>
         <button id="btnCloseDilemma" class="hud-btn">SONRA [ESC]</button>
       </div>
-      <div id="dilemmaLocBadge" class="career-banner" style="margin-bottom:8px;"></div>
+      <div id="dilemmaLocBadge" class="career-banner mb-8"></div>
       <div id="dilemmaDesc" class="dilemma-desc"></div>
       <div id="dilemmaChoicesGrid" class="dilemma-choices"></div>
     </div>
@@ -360,13 +395,27 @@
 
   <!-- DOST İKRAMI / NPC GIFTING MODAL ([Q] OR 2ND [E] NEAR NPC) -->
   <div id="giftModal" class="modal-backdrop hidden">
-    <div class="glass-panel shop-modal" style="max-width:500px;">
+    <div class="glass-panel shop-modal mw-500">
       <div class="shop-header">
-        <h2 id="giftModalTitle" style="margin:0; color:#f9a8d4; font-size:19px;">🎁 DOSTA İKRAM SEÇ</h2>
+        <h2 id="giftModalTitle" class="hdr-pink hdr-19">🎁 DOSTA İKRAM SEÇ</h2>
         <button id="btnCloseGift" class="hud-btn">KAPAT [ESC]</button>
       </div>
-      <div id="giftStatusBanner" class="career-banner" style="margin-bottom:10px;"></div>
+      <div id="giftStatusBanner" class="career-banner mb-10"></div>
       <div id="giftItemsGrid" class="shop-grid"></div>
+    </div>
+  </div>
+
+  <!-- 3-STAGE SIDE STORY MODAL: KAYIP USTA DEFTERİ / THE MASTER'S LOST LEDGER (v14.0) -->
+  <div id="ledgerModal" class="modal-backdrop hidden">
+    <div class="glass-panel shop-modal mw-540">
+      <div class="shop-header">
+        <h2 id="ledgerModalTitle" class="hdr-19">📜 KAYIP USTA DEFTERİ</h2>
+        <button id="btnCloseLedger" class="hud-btn">KAPAT [ESC]</button>
+      </div>
+      <div id="ledgerStepsRow" class="ledger-steps-row"></div>
+      <div id="ledgerNpcBanner" class="career-banner mb-8"></div>
+      <div id="ledgerDesc" class="dilemma-desc"></div>
+      <div id="ledgerActionsBox" class="ledger-actions-col"></div>
     </div>
   </div>
 
@@ -374,7 +423,7 @@
   <div id="shopModal" class="modal-backdrop hidden">
     <div class="glass-panel shop-modal">
       <div class="shop-header">
-        <h2 style="margin:0; color:#fde047; font-size:20px;">🛍️ MARKET, GALERİ, PET &amp; 4D EŞYALAR</h2>
+        <h2>🛍️ MARKET, GALERİ, PET &amp; 4D EŞYALAR</h2>
         <button id="btnCloseShop" class="hud-btn">KAPAT [ESC]</button>
       </div>
       <div id="shopGrid" class="shop-grid"></div>
@@ -385,24 +434,24 @@
   <div id="homeModal" class="modal-backdrop hidden">
     <div class="glass-panel shop-modal">
       <div class="shop-header">
-        <h2 style="margin:0; color:#fde047; font-size:20px;">🛋️ EV DEKORASYON KATALOĞU</h2>
+        <h2>🛋️ EV DEKORASYON KATALOĞU</h2>
         <button id="btnCloseHome" class="hud-btn">ODAYA DÖN [ESC]</button>
       </div>
       <div id="homeRoomPreview" class="room-preview"></div>
-      <div class="btn-row" style="margin:10px 0;">
-        <button id="btnHomeSleep" class="hud-btn gold" style="flex:1;">🛏️ HEMEN UYU &amp; YENİ GÜNE BAŞLA (+%100 Enerji)</button>
+      <div class="btn-row my-10">
+        <button id="btnHomeSleep" class="hud-btn gold flex-1">🛏️ HEMEN UYU &amp; YENİ GÜNE BAŞLA (+%100 Enerji)</button>
       </div>
-      <div id="homeActionsRow" class="btn-row" style="margin-bottom:10px;"></div>
-      <div style="font-size:12px; font-weight:800; color:#38bdf8; margin-bottom:6px;">✨ ODANA YENİ EŞYA YERLEŞTİR</div>
+      <div id="homeActionsRow" class="btn-row mb-10"></div>
+      <div class="decor-sub-hdr">✨ ODANA YENİ EŞYA YERLEŞTİR</div>
       <div id="homeDecorGrid" class="shop-grid"></div>
     </div>
   </div>
 
   <!-- MUSIC & RADIO STUDIO MODAL ([N]) -->
   <div id="musicModal" class="modal-backdrop hidden">
-    <div class="glass-panel shop-modal" style="max-width:540px;">
+    <div class="glass-panel shop-modal mw-540">
       <div class="shop-header">
-        <h2 style="margin:0; color:#fde047; font-size:19px;">🎵 MÜZİK &amp; RADYO STÜDYOSU</h2>
+        <h2 class="hdr-19">🎵 MÜZİK &amp; RADYO STÜDYOSU</h2>
         <button id="btnCloseMusic" class="hud-btn">KAPAT [ESC]</button>
       </div>
 
@@ -410,14 +459,14 @@
         <div id="musicEq" class="music-eq">
           <span></span><span></span><span></span><span></span><span></span>
         </div>
-        <div style="flex:1; min-width:0;">
-          <div style="font-size:10px; font-weight:900; color:#38bdf8; letter-spacing:0.6px;">ŞİMDİ ÇALIYOR</div>
-          <div id="musicNowTitle" style="font-size:15px; font-weight:900; color:#f8fafc;">🏙️ Güneşli Şehir</div>
-          <div id="musicNowDesc" style="font-size:11px; color:#94a3b8;">Otomatik Biyom &amp; Gece Modu</div>
+        <div class="flex-1">
+          <div class="music-now-lbl">ŞİMDİ ÇALIYOR</div>
+          <div id="musicNowTitle" class="music-now-title">🏙️ Güneşli Şehir</div>
+          <div id="musicNowDesc" class="music-now-desc">Otomatik Biyom &amp; Gece Modu</div>
         </div>
-        <div style="display:flex; gap:6px;">
-          <button id="btnToggleMusicPlay" class="hud-btn gold" style="font-size:11px; padding:6px 10px;">⏸ Duraklat</button>
-          <button id="btnToggleMuteAll" class="hud-btn" style="font-size:11px; padding:6px 9px;" title="Tüm Sesleri Sustur">🔊</button>
+        <div class="music-btn-pair">
+          <button id="btnToggleMusicPlay" class="hud-btn gold music-play-btn">⏸ Duraklat</button>
+          <button id="btnToggleMuteAll" class="hud-btn music-mute-btn" title="Tüm Sesleri Sustur">🔊</button>
         </div>
       </div>
 
@@ -439,7 +488,7 @@
         </label>
       </div>
 
-      <div style="font-size:11px; font-weight:900; color:#cbd5e1; margin-bottom:7px;">📻 RADYO &amp; MÜZİK KANALLARI</div>
+      <div class="radio-sec-hdr">📻 RADYO &amp; MÜZİK KANALLARI</div>
       <div id="musicStationGrid" class="station-grid"></div>
     </div>
   </div>
@@ -448,20 +497,27 @@
   <div id="helpModal" class="modal-backdrop hidden">
     <div class="glass-panel shop-modal">
       <div class="shop-header">
-        <h2 style="margin:0; color:#fde047; font-size:20px;">⌨️ KONTROLLER &amp; AYARLAR</h2>
+        <h2>⌨️ KONTROLLER &amp; AYARLAR</h2>
         <button id="btnCloseHelp" class="hud-btn">KAPAT [ESC]</button>
       </div>
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; margin-bottom:10px; border-radius:10px; background:rgba(15,23,42,0.55); border:1px solid rgba(255,255,255,0.12);">
-        <span style="font-size:12px; font-weight:800; color:#e2e8f0;">🌍 Oyun Dili:</span>
-        <div style="display:flex; gap:6px;">
-          <button class="hud-btn" data-lang-btn="tr" style="padding:5px 10px; font-size:11px; white-space:nowrap;">🇹🇷 Türkçe</button>
-          <button class="hud-btn" data-lang-btn="en" style="padding:5px 10px; font-size:11px; white-space:nowrap;">🇬🇧 English</button>
+      <div class="settings-bar-row">
+        <span class="settings-lbl">🌍 Oyun Dili:</span>
+        <div class="settings-btn-group">
+          <button class="hud-btn settings-opt-btn" data-lang-btn="tr">🇹🇷 Türkçe</button>
+          <button class="hud-btn settings-opt-btn" data-lang-btn="en">🇬🇧 English</button>
+        </div>
+      </div>
+      <div class="settings-bar-row mb-10">
+        <span class="settings-lbl">🔥 Zorluk Modu:</span>
+        <div class="settings-btn-group">
+          <button type="button" class="hud-btn settings-opt-btn" data-diff-btn="normal">🌿 Normal</button>
+          <button type="button" class="hud-btn settings-opt-btn" data-diff-btn="hard">🔥 Zorlu Maraton</button>
         </div>
       </div>
       <div class="help-grid">
         <div><b>WASD / Oklar</b><span>Yürü / Ev İçi / Yüz / Araba Sür</span></div>
         <div><b>Shift</b><span>Koş (Sprint)</span></div>
-        <div><b>E / Space</b><span>Etkileşim (Ev, Mutfak, Bahçe, Balık)</span></div>
+        <div><b>E / Space</b><span>Etkileşim &amp; Ustalık Refleks Barı</span></div>
         <div><b>Q</b><span>Dosta İkram / Hediye Ver (5❤️ Yadigâr Gücü)</span></div>
         <div><b>1 / 2 / 3 / 4</b><span>Barista Sipariş Servis Tuşları</span></div>
         <div><b>C</b><span>Çanta &amp; Şef Mutfağı (Ye / Pişir / Sat)</span></div>
@@ -475,9 +531,9 @@
         <div><b>H / Space</b><span>Araba Kornası</span></div>
         <div><b>Y / T / N</b><span>Hava / 4D Mevsim / Müzik Stüdyosu</span></div>
       </div>
-      <div class="btn-row" style="margin-top:14px; justify-content:space-between;">
-        <button id="btnResetSave" class="hud-btn" style="border-color:#ef4444; color:#fca5a5;">↺ Kaydı Sıfırla</button>
-        <a href="oyna.html" class="hud-btn" style="text-decoration:none;">🧊 Klasik 3D Godot Sürümü</a>
+      <div class="btn-row help-foot-row">
+        <button id="btnResetSave" class="hud-btn btn-danger-outline">↺ Kaydı Sıfırla</button>
+        <a href="oyna.html" class="hud-btn no-underline">🧊 Klasik 3D Godot Sürümü</a>
       </div>
     </div>
   </div>
@@ -494,7 +550,7 @@
     <button class="mob-tool" data-mob="map">🗺️<span>Harita</span></button>
     <button class="mob-tool" data-mob="music">🎵<span>Müzik</span></button>
     <button class="mob-tool" data-mob="weather">🌦️<span>Hava</span></button>
-    <button class="mob-tool" data-mob="season">⏳<span>Mevsim</span></button>
+    <button class="mob-tool" data-mob="difficulty">🔥<span id="mobDiffTxt">Zorluk</span></button>
     <button class="mob-tool" data-mob="lang">🌐<span id="mobLangTxt">TR/EN</span></button>
     <button class="mob-tool" data-mob="help">❓<span>Yardım</span></button>
   </div>
@@ -506,13 +562,13 @@
     <button class="mob-nav-btn" data-mob="drawer" id="mobBtnDrawer">🧰<span>Araçlar</span></button>
   </nav>
 
-  <script defer src="dunya/src/security.js?v=13.0"></script>
-  <script defer src="dunya/src/config.js?v=13.0"></script>
-  <script defer src="dunya/src/i18n.js?v=13.0"></script>
-  <script defer src="dunya/src/chapters.js?v=13.0"></script>
-  <script defer src="dunya/src/audio.js?v=13.0"></script>
-  <script defer src="dunya/src/world.js?v=13.0"></script>
-  <script defer src="dunya/src/renderer.js?v=13.0"></script>
-  <script defer src="dunya/src/game.js?v=13.0"></script>
+  <script defer src="dunya/src/security.js?v=14.0"></script>
+  <script defer src="dunya/src/config.js?v=14.0"></script>
+  <script defer src="dunya/src/i18n.js?v=14.0"></script>
+  <script defer src="dunya/src/chapters.js?v=14.0"></script>
+  <script defer src="dunya/src/audio.js?v=14.0"></script>
+  <script defer src="dunya/src/world.js?v=14.0"></script>
+  <script defer src="dunya/src/renderer.js?v=14.0"></script>
+  <script defer src="dunya/src/game.js?v=14.0"></script>
 </body>
 </html>

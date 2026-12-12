@@ -16,6 +16,7 @@ window.YasamDunya = window.YasamDunya || {};
   'use strict';
 
   const SAVE_KEY = 'yasam_maratonu_dunya_save_v4';
+  const DIFF_PREF_KEY = 'yasam_maratonu_diff_v14';
   const SEC = YD.Security;
 
   function makeEl(tag, opts, ...children) {
@@ -89,8 +90,11 @@ window.YasamDunya = window.YasamDunya || {};
       };
 
       this.fishing = { active: false, pos: 0.5, dir: 1, speed: 1.55 };
+      this.skillCheck = { active: false, pos: 0.06, dir: 1, speed: 1.85, center: 0.5, greenHalf: 0.21, goldHalf: 0.075, job: null };
       this.barista = { active: false, timeLeft: 25, score: 0, combo: 1, served: 0, order: null, patience: 4.5, maxPatience: 4.5 };
-      this.delivery = { active: false, target: null, timeLeft: 45 };
+      this.delivery = { active: false, isRush: false, target: null, timeLeft: 45, maxTime: 45, baseReward: 0, xp: 38 };
+      this.rushOffer = null;
+      this.rushRespawnTimer = 0;
       this.autoPilot = {
         active: false,
         role: '🤖 SWARM',
@@ -130,11 +134,21 @@ window.YasamDunya = window.YasamDunya || {};
       this.lastPhotoLabel = '';
 
       // Life Stats
+      this.difficulty = this.peekDifficultyPref();
       this.day = 1;
       this.age = 20;
       this.seasonIdx = 0;
       this.weatherIdx = 0;
       this.dailyEventIdx = 0;
+      this.marketIdx = 0;
+      this.rentStreak = 0;
+      this.rentStress = false;
+      this.rentDebt = 0;
+      this.masteryStreak = 0;
+      this.rushDone = 0;
+      this.ledgerStage = 0;
+      this.ledgerOpen = false;
+      this.ledgerTargetNpc = null;
       this.weatherTimer = 55;
       this.lightningTimer = 6;
       this.lightningFlash = 0;
@@ -208,10 +222,21 @@ window.YasamDunya = window.YasamDunya || {};
       this.initWeatherParticles();
       if (YD.I18N) YD.I18N.applyDom();
       this.renderTitleScreen();
+      this.syncDifficultyUI();
       this.bindEvents();
 
       this.lastTime = performance.now();
       requestAnimationFrame((ts) => this.loop(ts));
+    }
+
+    peekDifficultyPref() {
+      const storage = SEC.getSafeStorage();
+      if (!storage) return 'normal';
+      try {
+        return SEC.sanitizeDifficulty(storage.getItem(DIFF_PREF_KEY));
+      } catch (_) {
+        return 'normal';
+      }
     }
 
     peekSave() {
@@ -229,6 +254,7 @@ window.YasamDunya = window.YasamDunya || {};
         this.player.speech = `Merhaba ${this.playerName}! Büyük Dünya seni bekliyor! ✨`;
       }
       this.renderTitleScreen();
+      this.syncDifficultyUI();
       if (this.chapters) { this.chapters.applyTheme(); this.chapters.updateChip(); }
       if (this._hud) { this._hud.prev = Object.create(null); this._hudTick = 0; }
       const toastEl = document.getElementById('eventToast');
@@ -239,6 +265,7 @@ window.YasamDunya = window.YasamDunya || {};
         if (this.chapterOpen) this.chapters.renderModal();
         if (this.dilemmaOpen) this.renderDilemmaModal();
         if (this.giftOpen) this.renderGiftModal();
+        if (this.ledgerOpen) this.renderLedgerModal();
         if (this.shopOpen) this.renderShop();
         if (this.bagOpen) this.renderBag();
         if (this.questOpen) this.renderQuests();
@@ -251,6 +278,7 @@ window.YasamDunya = window.YasamDunya || {};
         if (this.gardenOpen) this.renderGardenModal();
         if (this.cookOpen) this.renderCookModal();
         if (this.uniOpen) this.renderUniModal();
+        if (this.skillCheck && this.skillCheck.active) this.refreshSkillBarLabels();
         const biome = this.scene === 'home' ? 'home' : this.world.getBiome(this.player.x, this.player.y);
         this.updateHUD(biome);
       }
@@ -287,6 +315,7 @@ window.YasamDunya = window.YasamDunya || {};
           document.getElementById('btnStartNewGame').textContent = en ? '✨ START NEW LIFE' : '✨ OYUNA BAŞLA';
         }
       }
+      this.syncDifficultyUI();
     }
 
     beginPlay(loadExisting) {
@@ -297,11 +326,14 @@ window.YasamDunya = window.YasamDunya || {};
         const input = document.getElementById('inputPlayerName');
         const defName = (YD.I18N && YD.I18N.getLang() === 'en') ? 'Traveler' : 'Gezgin';
         this.playerName = SEC.sanitizePlayerName(input && input.value, defName, 16);
+        this.marketIdx = 0;
         this.saveGame();
       }
+      this.syncDifficultyUI();
       this.syncPetFromInventory();
       this.chapters.enter();
       this.spawnDailyDilemma(!loadExisting);
+      this.spawnRushOffer(!loadExisting);
       if (window.innerWidth <= 760) {
         this.guideMinimized = true;
         this.mapVisible = false;
@@ -357,21 +389,22 @@ window.YasamDunya = window.YasamDunya || {};
     }
 
     hasOpenModal() {
-      return this.shopOpen || this.homeOpen || this.questOpen || this.helpOpen || this.bagOpen || this.gardenOpen || this.cafeOpen || this.officeOpen || this.busOpen || this.bankOpen || this.cookOpen || this.uniOpen || this.musicOpen || this.chapterOpen || this.dilemmaOpen || this.giftOpen;
+      return this.shopOpen || this.homeOpen || this.questOpen || this.helpOpen || this.bagOpen || this.gardenOpen || this.cafeOpen || this.officeOpen || this.busOpen || this.bankOpen || this.cookOpen || this.uniOpen || this.musicOpen || this.chapterOpen || this.dilemmaOpen || this.giftOpen || this.ledgerOpen;
     }
 
-    // Central input/state mode (v11). Single source of truth for "who owns input right now".
-    // Priority: title > mini-game (fishing/barista) > open modal > home interior > open world.
+    // Central input/state mode (v14). Single source of truth for "who owns input right now".
+    // Priority: title > mini-game (fishing/skill/barista) > open modal > home interior > open world.
     get mode() {
       if (!this.started) return 'title';
       if (this.fishing && this.fishing.active) return 'fishing';
+      if (this.skillCheck && this.skillCheck.active) return 'skill';
       if (this.barista && this.barista.active) return 'barista';
       if (this.hasOpenModal()) return 'modal';
       if (this.scene === 'home') return 'home';
       return 'world';
     }
 
-    isMiniGame() { const m = this.mode; return m === 'fishing' || m === 'barista'; }
+    isMiniGame() { const m = this.mode; return m === 'fishing' || m === 'barista' || m === 'skill'; }
 
     // Can the player trigger a free-roam action? scope 'world' = open world only, 'any' = world or home.
     canAct(scope = 'world') {
@@ -396,6 +429,33 @@ window.YasamDunya = window.YasamDunya || {};
           this.audio.uiClick();
           this.switchLanguage(btn.dataset.langBtn);
         });
+      });
+
+      document.querySelectorAll('[data-diff-btn]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.audio.unlock();
+          this.audio.uiClick();
+          this.setDifficulty(btn.dataset.diffBtn, true);
+        });
+      });
+
+      document.getElementById('btnDifficultyHud')?.addEventListener('click', () => {
+        this.audio.unlock();
+        this.audio.uiClick();
+        const nextMode = this.difficulty === 'hard' ? 'normal' : 'hard';
+        this.setDifficulty(nextMode, true);
+      });
+
+      document.getElementById('rentBadge')?.addEventListener('click', () => {
+        this.audio.unlock();
+        this.audio.uiClick();
+        this.announceRentDetails();
+      });
+
+      document.getElementById('marketBadge')?.addEventListener('click', () => {
+        this.audio.unlock();
+        this.audio.uiClick();
+        this.announceMarketDetails();
       });
 
       document.querySelectorAll('.modal-backdrop').forEach((bd) => {
@@ -427,6 +487,7 @@ window.YasamDunya = window.YasamDunya || {};
         if (e.code === 'Escape') {
           if (this.hasOpenModal()) { this.closeAllModals(); return; }
           if (this.fishing.active) { this.stopFishing(); return; }
+          if (this.skillCheck.active) { this.stopSkillCheck(); return; }
           if (this.barista.active) { this.finishBaristaShift(true); return; }
           if (this.scene === 'home') { this.exitHome(); return; }
           return;
@@ -442,6 +503,11 @@ window.YasamDunya = window.YasamDunya || {};
 
         if (this.fishing.active) {
           if (e.code === 'KeyE' || e.code === 'Space') this.resolveFishingAttempt();
+          return;
+        }
+
+        if (this.skillCheck.active) {
+          if (e.code === 'KeyE' || e.code === 'Space') this.resolveSkillCheck();
           return;
         }
 
@@ -541,14 +607,21 @@ window.YasamDunya = window.YasamDunya || {};
       document.getElementById('btnCloseMusic').addEventListener('click', () => this.toggleMusicModal(false));
       document.getElementById('btnCloseDilemma')?.addEventListener('click', () => this.toggleDilemma(false));
       document.getElementById('btnCloseGift')?.addEventListener('click', () => this.toggleGiftModal(false));
-      document.getElementById('btnCancelDelivery').addEventListener('click', () => this.cancelDelivery('Teslimat iptal edildi.'));
+      document.getElementById('btnCloseLedger')?.addEventListener('click', () => this.toggleLedgerModal(false));
+      document.getElementById('btnCancelDelivery').addEventListener('click', () => {
+        if (this.delivery.active && this.delivery.isRush) {
+          this.failRushDelivery(true);
+        } else {
+          this.cancelDelivery('Teslimat iptal edildi.');
+        }
+      });
       document.getElementById('btnStopBarista').addEventListener('click', () => this.finishBaristaShift(true));
       document.getElementById('btnHomeSleep').addEventListener('click', () => { this.toggleHome(false); this.startNextDay(false); });
       document.getElementById('btnMapToggle').addEventListener('click', () => { this.audio.unlock(); this.toggleMap(); });
       document.getElementById('btnHelp').addEventListener('click', () => { if (miniBusy()) return; this.audio.unlock(); this.toggleHelp(!this.helpOpen); });
       document.getElementById('btnCloseHelp').addEventListener('click', () => this.toggleHelp(false));
 
-      // Mobile Finger-Follow / Tap-to-Walk directly on canvas (replaces clunky D-pad!)
+      // Mobile Finger-Follow / Tap-to-Walk directly on canvas (and tap-to-stop during Skill Check!)
       const setTouchTarget = (touch) => {
         const rect = this.canvas.getBoundingClientRect();
         const sx = touch.clientX - rect.left;
@@ -565,6 +638,12 @@ window.YasamDunya = window.YasamDunya || {};
         this.touchMove.active = true;
       };
       this.canvas.addEventListener('touchstart', (ev) => {
+        if (this.skillCheck && this.skillCheck.active) {
+          ev.preventDefault();
+          this.audio.unlock();
+          this.resolveSkillCheck();
+          return;
+        }
         if (!this.canAct('any') || !ev.touches || !ev.touches.length) return;
         ev.preventDefault();
         this.audio.unlock();
@@ -627,6 +706,12 @@ window.YasamDunya = window.YasamDunya || {};
         document.getElementById('valSfxVol').textContent = `${e.target.value}%`;
       });
       document.getElementById('btnFishCatch').addEventListener('click', () => { this.audio.unlock(); this.resolveFishingAttempt(); });
+      document.getElementById('btnSkillStop')?.addEventListener('click', () => { this.audio.unlock(); this.resolveSkillCheck(); });
+      document.getElementById('skillTrack')?.addEventListener('pointerdown', (ev) => {
+        ev.preventDefault();
+        this.audio.unlock();
+        this.resolveSkillCheck();
+      });
       const mobDrawer = document.getElementById('mobileDrawer');
       const runMobAction = (act) => {
         this.audio.unlock();
@@ -649,6 +734,10 @@ window.YasamDunya = window.YasamDunya || {};
         else if (act === 'music') { if (!miniBusy()) this.toggleMusicModal(!this.musicOpen); }
         else if (act === 'weather') { if (!worldOnly()) this.cycleWeather(); }
         else if (act === 'season') { if (!worldOnly()) this.useHourglass(); }
+        else if (act === 'difficulty') {
+          const nextMode = this.difficulty === 'hard' ? 'normal' : 'hard';
+          this.setDifficulty(nextMode, true);
+        }
         else if (act === 'help') { if (!miniBusy()) this.toggleHelp(!this.helpOpen); }
         else if (act === 'lang') {
           const nextLang = (YD.I18N && YD.I18N.getLang() === 'en') ? 'tr' : 'en';
@@ -675,8 +764,6 @@ window.YasamDunya = window.YasamDunya || {};
           location.reload();
         }
       });
-
-
     }
 
     showToast(text) {
@@ -712,6 +799,9 @@ window.YasamDunya = window.YasamDunya || {};
       if (this.uniCerts.size >= 1) this.unlockAchievement('ach_grad');
       if (this.dilemmasResolved >= 3) this.unlockAchievement('ach_crossroads');
       if (this.giftsGiven >= 3) this.unlockAchievement('ach_gift');
+      if ((this.masteryStreak || 0) >= 3) this.unlockAchievement('ach_mastery');
+      if ((this.rushDone || 0) >= 1) this.unlockAchievement('ach_rush');
+      if ((this.ledgerStage || 0) >= 3) this.unlockAchievement('ach_ledger');
       if (this.chapters) this.chapters.checkComplete();
     }
 
@@ -722,6 +812,584 @@ window.YasamDunya = window.YasamDunya || {};
         if ((hearts[k] || 0) >= 5) n++;
       }
       return n;
+    }
+
+    // ───────────────────────── v14.0: DIFFICULTY, RENT, LIVE MARKET, SKILL BAR & SIDE STORY ─────────────────────────
+    getDiffCfg() {
+      return (YD.DIFFICULTIES && YD.DIFFICULTIES[this.difficulty]) || YD.DIFFICULTIES.normal;
+    }
+
+    hasMasterSeal() {
+      return (this.ledgerStage || 0) >= 3;
+    }
+
+    getMaxEnergy() {
+      return this.rentStress ? (YD.RENT_STRESS_ENERGY_CAP || 72) : 100;
+    }
+
+    setDifficulty(mode, announce = false) {
+      const cleanMode = SEC.sanitizeDifficulty(mode);
+      this.difficulty = cleanMode;
+      const storage = SEC.getSafeStorage();
+      if (storage) {
+        try { storage.setItem(DIFF_PREF_KEY, cleanMode); } catch (_) {}
+      }
+      this.syncDifficultyUI();
+      if (this._hud) { this._hud.prev = Object.create(null); this._hudTick = 0; }
+      if (this.started) {
+        if (this.rushOffer && !this.delivery.active) this.spawnRushOffer(true);
+        if (this.officeOpen) this.renderOfficeModal();
+        if (this.bankOpen) this.renderBankModal();
+        if (this.questOpen) this.renderQuests();
+        const biome = this.scene === 'home' ? 'home' : this.world.getBiome(this.player.x, this.player.y);
+        this.updateHUD(biome);
+        this.saveGame();
+      }
+      if (announce) {
+        const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+        const d = this.getDiffCfg();
+        const nm = isEn ? d.name[1] : d.name[0];
+        const ds = isEn ? d.desc[1] : d.desc[0];
+        this.showToast(`${nm} — ${ds}`);
+      }
+    }
+
+    syncDifficultyUI() {
+      if (typeof document === 'undefined') return;
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      const isHard = this.difficulty === 'hard';
+      const d = this.getDiffCfg();
+
+      document.querySelectorAll('[data-diff-btn]').forEach((btn) => {
+        const active = btn.dataset.diffBtn === this.difficulty;
+        btn.classList.toggle('gold', active && btn.dataset.diffBtn === 'normal');
+        btn.classList.toggle('hard-active', active && btn.dataset.diffBtn === 'hard');
+        btn.classList.toggle('dim-btn', !active);
+      });
+
+      const descEl = document.getElementById('diffDescText');
+      if (descEl) descEl.textContent = isEn ? d.desc[1] : d.desc[0];
+
+      const hudBtn = document.getElementById('btnDifficultyHud');
+      if (hudBtn) {
+        hudBtn.classList.toggle('hard-active', isHard);
+        hudBtn.replaceChildren(
+          document.createTextNode(`${d.icon} `),
+          makeEl('b', { id: 'diffHudCode' }, isHard ? (isEn ? 'Hard' : 'Zorlu') : 'Normal')
+        );
+      }
+      const mobTxt = document.getElementById('mobDiffTxt');
+      if (mobTxt) mobTxt.textContent = isHard ? (isEn ? '🔥 Hard' : '🔥 Zorlu') : '🌿 Normal';
+    }
+
+    getMarket() {
+      const list = YD.CITY_MARKETS || [];
+      return list[(this.marketIdx || 0) % Math.max(1, list.length)] || list[0];
+    }
+
+    getMarketMult(cat) {
+      const m = this.getMarket();
+      return (m && m.mults && Number.isFinite(m.mults[cat])) ? m.mults[cat] : 1.0;
+    }
+
+    rollDailyMarket() {
+      const list = YD.CITY_MARKETS || [];
+      if (list.length <= 1) { this.marketIdx = 0; return; }
+      const step = 1 + Math.floor(Math.random() * (list.length - 1));
+      this.marketIdx = ((this.marketIdx || 0) + step) % list.length;
+    }
+
+    announceMarketDetails() {
+      const m = this.getMarket();
+      if (!m) return;
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      this.showToast(`${isEn ? m.badge[1] : m.badge[0]} — ${isEn ? m.desc[1] : m.desc[0]}`);
+    }
+
+    getDaysUntilRent() {
+      const cycle = YD.RENT_CYCLE_DAYS || 3;
+      return cycle - (this.day % cycle);
+    }
+
+    getRentStreakMult() {
+      return 1 + Math.min(5, this.rentStreak || 0) * 0.05;
+    }
+
+    getRentBillAmount() {
+      if (this.chapters && this.chapters.ch && this.chapters.ch.final) return 0;
+      const rents = YD.CHAPTER_RENTS || [125, 260, 390, 540, 190, 0];
+      const base = rents[Math.min(rents.length - 1, Math.max(0, this.chapterIdx || 0))] || 0;
+      if (base <= 0) return 0;
+      const diffMult = this.getDiffCfg().rentMult;
+      const ecoMult = this.homeDecor.has('plants') ? 0.85 : 1.0;
+      const sealMult = this.hasMasterSeal() ? YD.MASTER_SEAL_BONUS.rentDiscount : 1.0;
+      return Math.max(25, Math.round(base * diffMult * ecoMult * sealMult));
+    }
+
+    getEconomyIncomeMult(cat) {
+      const mkt = this.getMarketMult(cat);
+      const diff = this.getDiffCfg().rewardMult;
+      const streak = this.getRentStreakMult();
+      const seal = this.hasMasterSeal() ? YD.MASTER_SEAL_BONUS.incomeMult : 1.0;
+      return mkt * diff * streak * seal;
+    }
+
+    announceRentDetails() {
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      if (this.rentStress && this.rentDebt > 0) {
+        const liquid = Math.floor(this.money) + Math.floor(this.bankBalance);
+        if (liquid >= this.rentDebt) {
+          this.payOverdueRent();
+          return;
+        }
+        const dFmt = YD.fmtMoney ? YD.fmtMoney(this.rentDebt) : `₺${this.rentDebt}`;
+        this.showToast(isEn
+          ? `⚠️ Living Stress active (Max Energy ${this.getMaxEnergy()}%)! Earn ${dFmt} and click here or visit Bank ATM to clear debt.`
+          : `⚠️ Geçim Stresi aktif (Enerji tavanı %${this.getMaxEnergy()})! ${dFmt} biriktirip buraya tıkla veya Banka ATM'den borcu kapat.`);
+        return;
+      }
+      const bill = this.getRentBillAmount();
+      const days = this.getDaysUntilRent();
+      const bFmt = YD.fmtMoney ? YD.fmtMoney(bill) : `₺${bill}`;
+      const bonusPct = Math.min(25, (this.rentStreak || 0) * 5);
+      this.showToast(isEn
+        ? `🏠 Next Rent & Kitchen Bill: ${bFmt} in ${days}d · Steady Living Streak: x${this.rentStreak || 0} (+${bonusPct}% XP & Income)`
+        : `🏠 Sıradaki Kira & Mutfak Faturası: ${days} gün sonra ${bFmt} · Düzenli Yaşam Serisi: x${this.rentStreak || 0} (+%${bonusPct} XP & Gelir)`);
+    }
+
+    processTriDailyRent() {
+      const bill = this.getRentBillAmount();
+      if (bill <= 0) return '';
+      const totalDue = bill + (this.rentDebt || 0);
+      const cash = Math.floor(this.money);
+      const bank = Math.floor(this.bankBalance);
+      const liquid = cash + bank;
+      if (liquid >= totalDue) {
+        if (cash >= totalDue) {
+          this.money -= totalDue;
+        } else {
+          const rem = totalDue - cash;
+          this.money = 0;
+          this.bankBalance = Math.max(0, this.bankBalance - rem);
+        }
+        this.rentDebt = 0;
+        this.rentStress = false;
+        this.rentStreak = (this.rentStreak || 0) + 1;
+        if (this.chapters) this.chapters.addVicdan(1, 'self');
+        if (this.difficulty === 'hard') this.unlockAchievement('ach_hard_rent');
+        const pct = Math.min(25, this.rentStreak * 5);
+        return ` • 🏠 Kira -₺${totalDue} (🔥 Düzenli Yaşam x${this.rentStreak} +%${pct})`;
+      }
+      this.money = 0;
+      this.bankBalance = 0;
+      this.rentDebt = totalDue - liquid;
+      this.rentStreak = 0;
+      this.rentStress = true;
+      this.energy = Math.min(this.energy, this.getMaxEnergy());
+      this.happiness = Math.max(10, this.happiness - 22);
+      return ` • ⚠️ Geçim Stresi! (Eksik Kira: ₺${this.rentDebt}, Max ⚡${this.getMaxEnergy()})`;
+    }
+
+    payOverdueRent() {
+      if (!this.rentStress && !(this.rentDebt > 0)) return false;
+      const due = Math.max(1, this.rentDebt || this.getRentBillAmount());
+      const cash = Math.floor(this.money);
+      const bank = Math.floor(this.bankBalance);
+      if (cash + bank < due) return false;
+      if (cash >= due) this.money -= due;
+      else {
+        const rem = due - cash;
+        this.money = 0;
+        this.bankBalance = Math.max(0, this.bankBalance - rem);
+      }
+      this.rentDebt = 0;
+      this.rentStress = false;
+      this.rentStreak = Math.max(1, this.rentStreak || 0);
+      this.happiness = Math.min(100, this.happiness + 14);
+      this.audio.levelUp();
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      const dFmt = YD.fmtMoney ? YD.fmtMoney(due) : `₺${due}`;
+      this.showToast(isEn
+        ? `🏠 Rent debt paid (${dFmt})! Living Stress cleared — Max Energy restored to 100%!`
+        : `🏠 Kira borcu kapatıldı (${dFmt})! Geçim Stresi kalktı — Enerji tavanı %100 oldu!`);
+      if (this.bankOpen) this.renderBankModal();
+      this.saveGame();
+      return true;
+    }
+
+    // ───────── Layer 2: Interactive Mastery Skill-Check Timing Bar ─────────
+    startSkillCheck(jobSpec) {
+      this.clearAllKeys();
+      const promptEl = document.getElementById('interactPrompt');
+      if (promptEl) promptEl.classList.add('hidden');
+      const diff = this.getDiffCfg();
+      const sealWide = this.hasMasterSeal() ? YD.MASTER_SEAL_BONUS.goldZoneMult : 1.0;
+      const center = typeof jobSpec.center === 'number' ? jobSpec.center : (0.36 + Math.random() * 0.28);
+      const greenHalf = diff.skillGreenHalf;
+      const goldHalf = Math.min(greenHalf - 0.02, diff.skillGoldHalf * sealWide);
+      const speed = (1.82 + Math.min(5, this.masteryStreak || 0) * 0.09) * diff.skillSpeedMult;
+
+      this.skillCheck = {
+        active: true,
+        pos: 0.05,
+        dir: 1,
+        speed,
+        center,
+        greenHalf,
+        goldHalf,
+        job: jobSpec
+      };
+
+      const gz = document.getElementById('skillGreenZone');
+      const sz = document.getElementById('skillGoldZone');
+      const cur = document.getElementById('skillCursor');
+      if (gz) {
+        const gLeft = Math.max(0, (center - greenHalf) * 100);
+        const gWidth = Math.min(100 - gLeft, greenHalf * 200);
+        gz.style.left = `${gLeft}%`;
+        gz.style.width = `${gWidth}%`;
+      }
+      if (sz) {
+        const sLeft = Math.max(0, (center - goldHalf) * 100);
+        const sWidth = Math.min(100 - sLeft, goldHalf * 200);
+        sz.style.left = `${sLeft}%`;
+        sz.style.width = `${sWidth}%`;
+      }
+      if (cur) cur.style.left = '5%';
+
+      this.refreshSkillBarLabels();
+      const wrap = document.getElementById('skillBarWrap');
+      if (wrap) wrap.classList.remove('hidden');
+      this.audio.uiClick();
+    }
+
+    refreshSkillBarLabels() {
+      const sc = this.skillCheck;
+      if (!sc || !sc.job) return;
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      const titleEl = document.getElementById('skillJobTitle');
+      if (titleEl) {
+        const t = Array.isArray(sc.job.title) ? (isEn ? sc.job.title[1] : sc.job.title[0]) : sc.job.title;
+        titleEl.textContent = `${sc.job.icon || '💼'} ${t}`;
+      }
+      const stEl = document.getElementById('skillStreakBadge');
+      if (stEl) {
+        const st = this.masteryStreak || 0;
+        stEl.textContent = isEn ? `🔥 Streak x${st}` : `🔥 Seri x${st}`;
+      }
+    }
+
+    stopSkillCheck() {
+      this.skillCheck.active = false;
+      const wrap = document.getElementById('skillBarWrap');
+      if (wrap) wrap.classList.add('hidden');
+    }
+
+    resolveSkillCheck(forcedPos) {
+      if (!this.skillCheck || !this.skillCheck.active || !this.skillCheck.job) return null;
+      const sc = this.skillCheck;
+      const pos = typeof forcedPos === 'number' ? forcedPos : sc.pos;
+      const job = sc.job;
+      const zone = YD.evaluateSkillBar(pos, sc.center, sc.goldHalf, sc.greenHalf);
+      this.stopSkillCheck();
+
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      let comboMult = 1.0;
+      let earned = Math.round(job.basePay * zone.mult);
+      let xpGain = job.baseXp;
+      let energyDrain = job.energyCost + zone.extraFatigue;
+
+      if (zone.id === 'gold') {
+        this.masteryStreak = Math.min(5, (this.masteryStreak || 0) + 1);
+        comboMult = this.masteryStreak >= 2 ? (1 + (this.masteryStreak - 1) * 0.08) : 1.0;
+        earned = Math.round(job.basePay * zone.mult * comboMult);
+        xpGain = Math.round(job.baseXp * 1.45) + this.masteryStreak * 4;
+        this.audio.levelUp();
+        this.advanceQuest('q_mastery', 1);
+        if (this.masteryStreak >= 3) this.unlockAchievement('ach_mastery');
+      } else if (zone.id === 'green') {
+        this.audio.coin();
+      } else {
+        this.masteryStreak = 0;
+        earned = Math.max(10, Math.round(job.basePay * zone.mult));
+        xpGain = Math.max(8, Math.round(job.baseXp * 0.6));
+        this.camShake = Math.max(this.camShake || 0, 0.45);
+        this.audio.miss();
+      }
+
+      this.energy = Math.max(0, this.energy - energyDrain);
+      if (job.hungerCost) this.hunger = Math.max(0, this.hunger - job.hungerCost);
+      this.happiness = Math.max(0, Math.min(100, this.happiness + zone.happyDelta));
+      this.timeMinutes += job.timeCost || 90;
+      this.money += earned;
+      this.addXp(xpGain);
+
+      const ref = this.scene === 'home' ? this.homePlayer : this.player;
+      this.burst(ref.x, ref.y, zone.color, zone.id === 'gold' ? 24 : 14);
+      const zLabel = isEn ? zone.label[1] : zone.label[0];
+      const mFmt = YD.fmtMoney ? YD.fmtMoney(earned) : `₺${earned}`;
+      const streakTag = (zone.id === 'gold' && this.masteryStreak >= 2)
+        ? (isEn ? ` · 🔥 Streak x${this.masteryStreak}` : ` · 🔥 Seri x${this.masteryStreak}`)
+        : '';
+      const fatigueTag = zone.extraFatigue > 0
+        ? (isEn ? ` (-${zone.extraFatigue}⚡ Extra Fatigue)` : ` (-${zone.extraFatigue}⚡ Ek Yorgunluk)`)
+        : '';
+      this.popup(ref.x, ref.y - 36, `${zLabel} +${mFmt}${streakTag}`, zone.color);
+      this.showToast(`${zLabel} (x${zone.mult}${streakTag}) → +${mFmt} · +${xpGain} XP${fatigueTag}`);
+
+      if (job.questId) this.advanceQuest(job.questId, 1);
+      this.checkAchievements();
+      this.saveGame();
+      return { zone: zone.id, mult: zone.mult, streak: this.masteryStreak, earned, xpGain, energyDrain };
+    }
+
+    // ───────── Layer 3A: Timed Rush Courier ("⚡ Acil Teslimat") ─────────
+    spawnRushOffer(force = false) {
+      if (this.chapters && this.chapters.ch && this.chapters.ch.final) {
+        this.rushOffer = null;
+        return;
+      }
+      if (!force && this.rushOffer) return;
+      const spots = YD.RUSH_PICKUP_SPOTS || [];
+      const targets = YD.DELIVERY_TARGETS || [];
+      if (!spots.length || !targets.length) return;
+      const spot = spots[(this.day * 3 + (this.rushDone || 0)) % spots.length];
+      const crossTown = targets.filter((t) => Math.hypot(t.x - spot.x, t.y - spot.y) >= 1150);
+      const pool = crossTown.length ? crossTown : targets;
+      const tgt = pool[(this.day * 5 + (this.rushDone || 0) * 2) % pool.length];
+      const duration = this.getDiffCfg().rushTimeSec;
+      const reward = Math.round((tgt.reward + 125) * this.getEconomyIncomeMult('courier'));
+      this.rushOffer = {
+        pickupId: spot.id,
+        pickupX: spot.x,
+        pickupY: spot.y,
+        pickupLabel: spot.label,
+        target: tgt,
+        duration,
+        reward,
+        xp: 68
+      };
+    }
+
+    acceptRushOffer() {
+      const ro = this.rushOffer;
+      if (!ro || this.delivery.active) return false;
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      if (this.energy < 14) {
+        this.say(this.player, isEn ? 'Need at least 14 Energy for a Rush Courier run! ⚡' : 'Acil Teslimat için en az 14 Enerji gerekiyor! ⚡', 2.4);
+        return false;
+      }
+      this.energy = Math.max(0, this.energy - 8);
+      this.delivery = {
+        active: true,
+        isRush: true,
+        target: ro.target,
+        timeLeft: ro.duration,
+        maxTime: ro.duration,
+        baseReward: ro.reward,
+        xp: ro.xp
+      };
+      this.rushOffer = null;
+      const banner = document.getElementById('deliveryBanner');
+      if (banner) {
+        banner.classList.add('rush-mode');
+        banner.classList.remove('hidden');
+      }
+      this.audio.pickup();
+      const mFmt = YD.fmtMoney ? YD.fmtMoney(ro.reward) : `₺${ro.reward}`;
+      this.showToast(isEn
+        ? `⚡ RUSH COURIER: Reach ${YD.tr ? YD.tr(ro.target.name) : ro.target.name} in ${ro.duration}s for +${mFmt}!`
+        : `⚡ ACİL TESLİMAT: ${ro.target.name} hedefine ${ro.duration} saniyede yetiş (+${mFmt})!`);
+      return true;
+    }
+
+    failRushDelivery(cancelled = false) {
+      if (!this.delivery.active) return;
+      const wasRush = !!this.delivery.isRush;
+      this.delivery = { active: false, isRush: false, target: null, timeLeft: 0, maxTime: 45, baseReward: 0, xp: 38 };
+      const banner = document.getElementById('deliveryBanner');
+      if (banner) {
+        banner.classList.remove('rush-mode');
+        banner.classList.add('hidden');
+      }
+      this.rushRespawnTimer = 32;
+      if (!wasRush) return;
+      this.energy = Math.max(0, this.energy - 14);
+      this.happiness = Math.max(0, this.happiness - 12);
+      this.masteryStreak = 0;
+      if (this.chapters) this.chapters.addVicdan(-2, 'neglect');
+      this.audio.miss();
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      this.popup(this.player.x, this.player.y - 36, isEn ? '⚡ LATE! -14⚡ · -2⚖️ Reputation' : '⚡ GECİKTİ! -14⚡ · -2⚖️ İtibar', '#ef4444');
+      this.showToast(isEn
+        ? `⚡ Rush Courier ${cancelled ? 'abandoned' : 'timed out'}! -14 Energy & -2 Conscience/Reputation.`
+        : `⚡ Acil Teslimat ${cancelled ? 'yarım bırakıldı' : 'süresi doldu'}! -14 Enerji & -2 İtibar/Vicdan kaybı.`);
+      this.saveGame();
+    }
+
+    // ───────── Layer 3B: 3-Stage Side Story ("Kayıp Usta Defteri / The Master's Lost Ledger") ─────────
+    openLedgerModal(npc = null) {
+      this.ledgerTargetNpc = npc;
+      this.toggleLedgerModal(true);
+    }
+
+    toggleLedgerModal(open) {
+      this.closeAllModals();
+      this.ledgerOpen = open;
+      const modal = document.getElementById('ledgerModal');
+      if (modal) modal.classList.toggle('hidden', !open);
+      if (open) this.renderLedgerModal();
+    }
+
+    findLedgerBagItem(reqItems) {
+      if (!Array.isArray(reqItems) || !reqItems.length) return null;
+      return reqItems.find((k) => (this.bag[k] || 0) > 0) || null;
+    }
+
+    renderLedgerModal() {
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      const L = (pair) => Array.isArray(pair) ? (isEn ? pair[1] : pair[0]) : String(pair || '');
+      const st = this.ledgerStage || 0;
+      const stages = YD.LOST_LEDGER_STAGES || [];
+      const npcs = YD.LEDGER_NPCS || [];
+
+      const titleEl = document.getElementById('ledgerModalTitle');
+      if (titleEl) titleEl.textContent = isEn ? '📜 THE MASTER\'S LOST LEDGER' : '📜 KAYIP USTA DEFTERİ';
+      const closeEl = document.getElementById('btnCloseLedger');
+      if (closeEl) closeEl.textContent = isEn ? 'CLOSE [ESC]' : 'KAPAT [ESC]';
+
+      const stepsRow = document.getElementById('ledgerStepsRow');
+      if (stepsRow) {
+        const sFrag = document.createDocumentFragment();
+        npcs.forEach((n, idx) => {
+          const cls = st > idx ? 'done' : (st === idx ? 'active' : '');
+          const disp = isEn ? (n.en || n.name) : n.name;
+          const ico = st > idx ? '✓' : `${idx + 1}.`;
+          sFrag.appendChild(makeEl('div', { className: `ledger-step-pill ${cls}` }, `${ico} ${disp}`));
+        });
+        stepsRow.replaceChildren(sFrag);
+      }
+
+      const bannerEl = document.getElementById('ledgerNpcBanner');
+      const descEl = document.getElementById('ledgerDesc');
+      const actBox = document.getElementById('ledgerActionsBox');
+      if (!bannerEl || !descEl || !actBox) return;
+
+      if (st >= 3) {
+        bannerEl.textContent = isEn
+          ? '🏅 MASTER\'S SEAL UNLOCKED — Kemal Usta · Rüstem Reis · Ayşe Teyze'
+          : '🏅 USTA MÜHRÜ AÇILDI — Kemal Usta · Rüstem Reis · Ayşe Teyze';
+        descEl.textContent = isEn
+          ? 'All three elders restored the heirloom ledger together! Permanent Master\'s Seal passive bonus active: +20% Work/Sale/Courier Earnings, +25% Wider Gold Zone on Skill & Fishing Bars, and -15% City Rent!'
+          : 'Üç usta dostun el birliğiyle dede yadigârı Usta Defteri kurtarıldı! Kalıcı "🏅 Usta Mührü" pasif bonusu aktif: +%20 İş/Satış/Kurye Kazancı, +%25 Daha Geniş Altın Refleks Bölgesi ve -%15 Kira İndirimi!';
+        actBox.replaceChildren(makeEl('button', {
+          type: 'button',
+          className: 'hud-btn gold',
+          onClick: () => this.toggleLedgerModal(false)
+        }, isEn ? '🏅 SEAL ACTIVE ✓' : '🏅 USTA MÜHRÜ AKTİF ✓'));
+        return;
+      }
+
+      const curStage = stages[st];
+      const stageNpc = npcs[st];
+      const dispNpc = stageNpc ? (isEn ? (stageNpc.en || stageNpc.name) : stageNpc.name) : curStage.npcName;
+      bannerEl.textContent = `${L(curStage.title)}  ·  👤 ${dispNpc}`;
+      descEl.textContent = L(curStage.desc);
+
+      const nearStageNpc = stageNpc
+        ? (Math.hypot(this.player.x - stageNpc.x, this.player.y - stageNpc.y) < 120 || (this.ledgerTargetNpc && this.ledgerTargetNpc.name === stageNpc.name))
+        : true;
+      const bagMatch = this.findLedgerBagItem(curStage.reqItems);
+      const frag = document.createDocumentFragment();
+
+      if (!nearStageNpc) {
+        frag.appendChild(makeEl('div', { className: 'career-banner' },
+          isEn
+            ? `🧭 Next Destination: Travel to ${dispNpc} — ${L(stages[Math.max(0, st - 1)]?.nextHint || curStage.nextHint)}`
+            : `🧭 Sıradaki Hedef: ${dispNpc} yanına git — ${L(stages[Math.max(0, st - 1)]?.nextHint || curStage.nextHint)}`
+        ));
+      } else if (curStage.reqItems.length === 0) {
+        frag.appendChild(makeEl('button', {
+          type: 'button',
+          id: 'btnLedgerAdvance',
+          className: 'hud-btn gold',
+          onClick: () => this.advanceLedgerStage(false)
+        }, L(curStage.btnItem)));
+      } else {
+        if (bagMatch) {
+          const bInfo = YD.BAG_ITEMS[bagMatch];
+          const bName = YD.tr ? YD.tr(bInfo.name) : bInfo.name;
+          frag.appendChild(makeEl('button', {
+            type: 'button',
+            id: 'btnLedgerAdvance',
+            className: 'hud-btn gold',
+            onClick: () => this.advanceLedgerStage(false)
+          }, `${L(curStage.btnItem)} (${bInfo.icon} ${bName})`));
+        }
+        if (curStage.altCost > 0) {
+          const canPay = this.money >= curStage.altCost;
+          frag.appendChild(makeEl('button', {
+            type: 'button',
+            id: bagMatch ? 'btnLedgerAdvanceCoin' : 'btnLedgerAdvance',
+            className: `hud-btn ${!bagMatch && canPay ? 'gold' : ''}`,
+            disabled: !canPay,
+            onClick: canPay ? () => this.advanceLedgerStage(true) : null
+          }, L(curStage.btnCoin)));
+        }
+      }
+      actBox.replaceChildren(frag);
+    }
+
+    advanceLedgerStage(useCoinFallback = false) {
+      const st = this.ledgerStage || 0;
+      const stages = YD.LOST_LEDGER_STAGES || [];
+      const curStage = stages[st];
+      if (!curStage || st >= 3) return false;
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      const L = (pair) => Array.isArray(pair) ? (isEn ? pair[1] : pair[0]) : String(pair || '');
+
+      if (curStage.reqItems.length > 0) {
+        const bagMatch = !useCoinFallback ? this.findLedgerBagItem(curStage.reqItems) : null;
+        if (bagMatch) {
+          this.bag[bagMatch]--;
+        } else if (curStage.altCost > 0 && this.money >= curStage.altCost) {
+          this.money -= curStage.altCost;
+        } else {
+          this.popup(this.player.x, this.player.y - 34, isEn ? 'Missing item or cash!' : 'Gerekli ürün veya nakit yok!', '#ef4444');
+          return false;
+        }
+      }
+
+      this.ledgerStage = st + 1;
+      this.money += curStage.rewardMoney;
+      this.addXp(curStage.rewardXp);
+      this.happiness = Math.min(100, this.happiness + 18);
+      if (this.chapters) this.chapters.addVicdan(curStage.vicdan, 'help');
+
+      const npcName = curStage.npcName;
+      this.npcHearts[npcName] = Math.min(5, (this.npcHearts[npcName] || 0) + 2);
+
+      if (this.ledgerStage >= 3) {
+        this.npcHearts['Kemal Usta'] = Math.min(5, (this.npcHearts['Kemal Usta'] || 0) + 2);
+        this.npcHearts['Rüstem Reis'] = Math.min(5, (this.npcHearts['Rüstem Reis'] || 0) + 2);
+        this.unlockAchievement('ach_ledger');
+        this.advanceQuest('q_ledger', 1);
+        this.audio.levelUp();
+        this.burst(this.player.x, this.player.y, '#fde047', 32);
+        this.showToast(isEn
+          ? '🏅 MASTER\'S SEAL UNLOCKED! Permanent +20% Earnings, +25% Gold Skill Zone & -15% Rent!'
+          : '🏅 USTA MÜHRÜ KAZANILDI! Kalıcı +%20 Kazanç, +%25 Geniş Altın Bar & -%15 Kira!');
+        this.toggleLedgerModal(false);
+      } else {
+        this.audio.levelUp();
+        this.burst(this.player.x, this.player.y, '#fde047', 22);
+        const mFmt = YD.fmtMoney ? YD.fmtMoney(curStage.rewardMoney) : `₺${curStage.rewardMoney}`;
+        this.showToast(`📜 ${L(curStage.nextHint)} (+${mFmt}, +${curStage.rewardXp} XP)`);
+        this.toggleLedgerModal(false);
+      }
+      this.checkAchievements();
+      this.saveGame();
+      return true;
     }
 
     syncPetFromInventory(preferKind = null) {
@@ -758,10 +1426,11 @@ window.YasamDunya = window.YasamDunya || {};
       if (!storage) return;
       const data = {
         playerName: SEC.sanitizePlayerName(this.playerName, 'Gezgin', 16), color: this.player.color,
+        difficulty: SEC.sanitizeDifficulty(this.difficulty),
         day: this.day, age: this.age, seasonIdx: this.seasonIdx, weatherIdx: this.weatherIdx,
-        dailyEventIdx: this.dailyEventIdx, timeMinutes: this.timeMinutes,
+        dailyEventIdx: this.dailyEventIdx, marketIdx: this.marketIdx, timeMinutes: this.timeMinutes,
         money: this.money, bankBalance: this.bankBalance, carBattery: this.carBattery,
-        health: this.health, energy: this.energy,
+        health: this.health, energy: Math.min(this.getMaxEnergy(), this.energy),
         hunger: this.hunger, happiness: this.happiness, xp: this.xp, level: this.level,
         ownsCafe: this.ownsCafe, cafeTotalEarned: this.cafeTotalEarned,
         gardenPlots: this.world.gardenPlots.map((g) => ({ crop: g.crop, growth: g.growth, watered: g.watered })),
@@ -779,9 +1448,18 @@ window.YasamDunya = window.YasamDunya || {};
         dilemmasResolved: this.dilemmasResolved,
         giftsGiven: this.giftsGiven,
         seenDilemmas: [...this.seenDilemmas],
+        rentStreak: this.rentStreak,
+        rentStress: this.rentStress,
+        rentDebt: this.rentDebt,
+        masteryStreak: this.masteryStreak,
+        rushDone: this.rushDone,
+        ledgerStage: this.ledgerStage,
         px: this.player.x, py: this.player.y
       };
-      try { storage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (_) {}
+      try {
+        storage.setItem(SAVE_KEY, JSON.stringify(data));
+        storage.setItem(DIFF_PREF_KEY, data.difficulty);
+      } catch (_) {}
     }
 
     loadSave() {
@@ -794,15 +1472,23 @@ window.YasamDunya = window.YasamDunya || {};
         if (!d) return;
         this.playerName = d.playerName;
         this.player.color = d.color;
+        this.difficulty = d.difficulty || 'normal';
         this.day = d.day; this.age = d.age;
         this.seasonIdx = d.seasonIdx; this.weatherIdx = d.weatherIdx;
         this.dailyEventIdx = d.dailyEventIdx;
+        this.marketIdx = d.marketIdx || 0;
         this.timeMinutes = d.timeMinutes;
         this.money = d.money;
         this.bankBalance = d.bankBalance;
         this.carBattery = d.carBattery;
         this.health = d.health;
-        this.energy = d.energy; this.hunger = d.hunger;
+        this.rentStreak = d.rentStreak || 0;
+        this.rentStress = Boolean(d.rentStress);
+        this.rentDebt = d.rentDebt || 0;
+        this.masteryStreak = d.masteryStreak || 0;
+        this.rushDone = d.rushDone || 0;
+        this.ledgerStage = d.ledgerStage || 0;
+        this.energy = Math.min(this.getMaxEnergy(), d.energy); this.hunger = d.hunger;
         this.happiness = d.happiness; this.xp = d.xp; this.level = d.level;
         this.ownsCafe = d.ownsCafe;
         this.cafeTotalEarned = d.cafeTotalEarned;
@@ -861,7 +1547,9 @@ window.YasamDunya = window.YasamDunya || {};
 
     addXp(amount) {
       const bfMult = this.getBestFriendCount() >= 1 ? 1.15 : 1.0;
-      this.xp += Math.round(amount * bfMult);
+      const diffXp = this.getDiffCfg().xpMult;
+      const streakXp = this.getRentStreakMult();
+      this.xp += Math.round(amount * bfMult * diffXp * streakXp);
       const ref = this.scene === 'home' ? this.homePlayer : this.player;
       while (this.xp >= this.level * 100) {
         this.xp -= this.level * 100; this.level++;
@@ -1130,8 +1818,8 @@ window.YasamDunya = window.YasamDunya || {};
     closeAllModals() {
       this.clearAllKeys();
       this.busMode = 'bus';
-      this.shopOpen = this.homeOpen = this.questOpen = this.helpOpen = this.bagOpen = this.gardenOpen = this.cafeOpen = this.officeOpen = this.busOpen = this.bankOpen = this.cookOpen = this.uniOpen = this.musicOpen = this.chapterOpen = this.dilemmaOpen = this.giftOpen = false;
-      ['shopModal', 'homeModal', 'questModal', 'helpModal', 'bagModal', 'gardenModal', 'cafeModal', 'officeModal', 'busModal', 'bankModal', 'cookModal', 'uniModal', 'musicModal', 'chapterModal', 'dilemmaModal', 'giftModal', 'interactPrompt'].forEach((id) => {
+      this.shopOpen = this.homeOpen = this.questOpen = this.helpOpen = this.bagOpen = this.gardenOpen = this.cafeOpen = this.officeOpen = this.busOpen = this.bankOpen = this.cookOpen = this.uniOpen = this.musicOpen = this.chapterOpen = this.dilemmaOpen = this.giftOpen = this.ledgerOpen = false;
+      ['shopModal', 'homeModal', 'questModal', 'helpModal', 'bagModal', 'gardenModal', 'cafeModal', 'officeModal', 'busModal', 'bankModal', 'cookModal', 'uniModal', 'musicModal', 'chapterModal', 'dilemmaModal', 'giftModal', 'ledgerModal', 'interactPrompt'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
       });
@@ -1270,7 +1958,7 @@ window.YasamDunya = window.YasamDunya || {};
       this.seenDilemmas.add(dl.id);
       this.dilemmasResolved++;
       if (ch.money) this.money = Math.max(0, this.money + ch.money);
-      if (ch.energy) this.energy = Math.max(0, Math.min(100, this.energy + ch.energy));
+      if (ch.energy) this.energy = Math.max(0, Math.min(this.getMaxEnergy(), this.energy + ch.energy));
       if (ch.happy) this.happiness = Math.max(0, Math.min(100, this.happiness + ch.happy));
       if (ch.bagAdd && YD.BAG_ITEMS[ch.bagAdd]) {
         this.bag[ch.bagAdd] = (this.bag[ch.bagAdd] || 0) + 1;
@@ -1618,14 +2306,22 @@ window.YasamDunya = window.YasamDunya || {};
       grid.replaceChildren(frag);
     }
 
-    renderOfficeModal() {
+    calcOfficeBasePay() {
       const career = YD.getCareer(this.level);
       const bonusMult = (this.inventory.has('sisyphus') ? 1.4 : 1.0) * (this.uniCerts.has('cert_fin') ? 1.25 : 1.0);
       const evMult = this.dailyEventIdx === 2 ? 1.5 : 1.0;
-      const shiftPay = Math.round((80 + this.level * 18) * career.bonus * bonusMult * evMult);
+      return Math.max(25, Math.round((80 + this.level * 18) * career.bonus * bonusMult * evMult * this.getEconomyIncomeMult('work')));
+    }
+
+    renderOfficeModal() {
+      const career = YD.getCareer(this.level);
+      const shiftPay = this.calcOfficeBasePay();
+      const goldPay = Math.round(shiftPay * YD.SKILL_ZONES.gold.mult);
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      const mktMult = this.getMarketMult('work');
       const cb = document.getElementById('officeCareerBanner');
       if (cb) {
-        const extra = `${this.uniCerts.has('cert_fin') ? ' · 📈 Finans Diploması (+%25)' : ''}${this.dailyEventIdx === 2 ? ' · 🔥 +%50 Bonus Günü!' : ''}`;
+        const extra = `${this.uniCerts.has('cert_fin') ? ' · 📈 Finans Diploması (+%25)' : ''}${this.dailyEventIdx === 2 ? ' · 🔥 +%50 Bonus Günü!' : ''} · 📊 Piyasa x${mktMult}`;
         cb.replaceChildren(
           makeTxt('💼 Unvan: '),
           makeEl('b', null, career.title),
@@ -1635,11 +2331,15 @@ window.YasamDunya = window.YasamDunya || {};
       const grid = document.getElementById('officeActionsGrid');
       if (!grid) return;
       const frag = document.createDocumentFragment();
+      const shiftTitle = isEn ? 'Office Shift (Mastery Timing Bar!)' : 'Ofis Vardiyası Çalış (Ustalık Refleks Barı!)';
+      const shiftSub = isEn
+        ? `Base +${YD.fmtMoney ? YD.fmtMoney(shiftPay) : shiftPay} (🌟 Gold Crit: +${YD.fmtMoney ? YD.fmtMoney(goldPay) : goldPay}) · +30 XP · -22⚡`
+        : `Baz +₺${shiftPay} (🌟 Altın Ustalık: +₺${goldPay}) · +30 XP · -22 Enerji`;
       frag.appendChild(makeEl('div', { className: 'shop-item' },
         makeEl('div', { style: { fontSize: '24px' } }, '💼'),
         makeEl('div', { style: { flex: '1', minWidth: '0' } },
-          makeEl('div', { style: { fontWeight: '800', color: '#f8fafc' } }, 'Ofis Vardiyası Çalış'),
-          makeEl('div', { style: { fontSize: '11px', color: '#94a3b8' } }, `+₺${shiftPay} · +30 XP · -22 Enerji`)
+          makeEl('div', { style: { fontWeight: '800', color: '#f8fafc' } }, shiftTitle),
+          makeEl('div', { style: { fontSize: '11px', color: '#94a3b8' } }, shiftSub)
         ),
         makeEl('button', {
           id: 'btnOfficeShift',
@@ -1648,7 +2348,7 @@ window.YasamDunya = window.YasamDunya || {};
             this.toggleOffice(false);
             this.doOfficeShift();
           }
-        }, 'ÇALIŞ')
+        }, isEn ? 'WORK ▶' : 'ÇALIŞ ▶')
       ));
       frag.appendChild(makeEl('div', { className: 'shop-item' },
         makeEl('div', { style: { fontSize: '24px' } }, '📦'),
@@ -1672,43 +2372,86 @@ window.YasamDunya = window.YasamDunya || {};
     doOfficeShift() {
       const p = this.player;
       if (this.energy < 22) { this.say(p, 'Çok yorgunum, önce uyu veya kahve iç! 😴', 2.2); return; }
-      const career = YD.getCareer(this.level);
-      const bonusMult = (this.inventory.has('sisyphus') ? 1.4 : 1.0) * (this.uniCerts.has('cert_fin') ? 1.25 : 1.0);
-      const evMult = this.dailyEventIdx === 2 ? 1.5 : 1.0;
-      const pay = Math.round((80 + this.level * 18) * career.bonus * bonusMult * evMult);
-      this.energy = Math.max(0, this.energy - 22); this.hunger = Math.max(0, this.hunger - 14);
-      this.timeMinutes += 120; this.money += pay; this.addXp(30);
-      this.audio.coin();
-      this.popup(p.x, p.y - 34, `+₺${pay} (${career.title}) 💼`, '#facc15');
-      this.advanceQuest('q_work', 1);
-      this.checkAchievements();
-      this.saveGame();
+      this.startSkillCheck({
+        id: 'office',
+        icon: '💼',
+        title: ['Ofis Vardiyası', 'Office Shift'],
+        basePay: this.calcOfficeBasePay(),
+        baseXp: 30,
+        energyCost: 22,
+        hungerCost: 14,
+        timeCost: 120,
+        questId: 'q_work'
+      });
     }
 
     startDelivery() {
       if (this.energy < 12) { this.say(this.player, 'Kurye teslimatı için biraz enerji lazım!', 2.2); return; }
       const tgt = YD.DELIVERY_TARGETS[Math.floor(Math.random() * YD.DELIVERY_TARGETS.length)];
-      this.delivery = { active: true, target: tgt, timeLeft: 45 };
+      this.delivery = { active: true, isRush: false, target: tgt, timeLeft: 45, maxTime: 45, baseReward: tgt.reward, xp: 38 };
       this.energy = Math.max(0, this.energy - 10);
-      document.getElementById('deliveryBanner').classList.remove('hidden');
+      const banner = document.getElementById('deliveryBanner');
+      if (banner) {
+        banner.classList.remove('rush-mode');
+        banner.classList.remove('hidden');
+      }
       this.audio.pickup();
       this.showToast(`📦 EKSPRES KURYE: ${tgt.name} noktasına 45 saniyede yetiş!`);
     }
 
     cancelDelivery(msg) {
       if (!this.delivery.active) return;
-      this.delivery = { active: false, target: null, timeLeft: 0 };
-      document.getElementById('deliveryBanner').classList.add('hidden');
+      this.delivery = { active: false, isRush: false, target: null, timeLeft: 0, maxTime: 45, baseReward: 0, xp: 38 };
+      const banner = document.getElementById('deliveryBanner');
+      if (banner) {
+        banner.classList.remove('rush-mode');
+        banner.classList.add('hidden');
+      }
       if (msg) this.showToast(`📦 ${msg}`);
     }
 
     completeDelivery() {
       const tgt = this.delivery.target;
-      const speedBonus = Math.round(this.delivery.timeLeft * 2);
+      const wasRush = !!this.delivery.isRush;
       const finMult = this.uniCerts.has('cert_fin') ? 1.25 : 1.0;
-      const total = Math.round((tgt.reward + speedBonus) * finMult);
-      this.delivery = { active: false, target: null, timeLeft: 0 };
-      document.getElementById('deliveryBanner').classList.add('hidden');
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      const banner = document.getElementById('deliveryBanner');
+      if (banner) {
+        banner.classList.remove('rush-mode');
+        banner.classList.add('hidden');
+      }
+
+      if (wasRush) {
+        const speedBonus = Math.round(this.delivery.timeLeft * 4);
+        const total = Math.round(((this.delivery.baseReward || tgt.reward) + speedBonus) * finMult);
+        const xpGain = this.delivery.xp || 68;
+        this.delivery = { active: false, isRush: false, target: null, timeLeft: 0, maxTime: 45, baseReward: 0, xp: 38 };
+        this.rushRespawnTimer = 38;
+        this.rushDone = (this.rushDone || 0) + 1;
+        this.money += total;
+        this.addXp(xpGain);
+        this.happiness = Math.min(100, this.happiness + 20);
+        if (this.chapters) this.chapters.addVicdan(2, 'help');
+        this.audio.levelUp();
+        this.burst(this.player.x, this.player.y, '#fb923c', 28);
+        const tFmt = YD.fmtMoney ? YD.fmtMoney(total) : `₺${total}`;
+        const sFmt = YD.fmtMoney ? YD.fmtMoney(speedBonus) : `₺${speedBonus}`;
+        this.popup(this.player.x, this.player.y - 38, isEn ? `⚡ RUSH DELIVERED! +${tFmt}` : `⚡ ACİL TESLİM! +${tFmt}`, '#4ade80');
+        this.showToast(isEn
+          ? `⚡ Rush Courier Delivered on time! (+${tFmt}, Speed Bonus +${sFmt}, +2⚖️ Reputation)`
+          : `⚡ Acil Teslimat Yetiştirildi! (+${tFmt}, Hız Bonusu +${sFmt}, +2⚖️ İtibar)`);
+        this.unlockAchievement('ach_courier');
+        this.unlockAchievement('ach_rush');
+        this.advanceQuest('q_delivery', 1);
+        this.advanceQuest('q_rush', 1);
+        this.checkAchievements();
+        this.saveGame();
+        return;
+      }
+
+      const speedBonus = Math.round(this.delivery.timeLeft * 2);
+      const total = Math.round((tgt.reward + speedBonus) * finMult * this.getEconomyIncomeMult('courier'));
+      this.delivery = { active: false, isRush: false, target: null, timeLeft: 0, maxTime: 45, baseReward: 0, xp: 38 };
       this.money += total;
       this.addXp(38);
       this.happiness = Math.min(100, this.happiness + 15);
@@ -1776,7 +2519,10 @@ window.YasamDunya = window.YasamDunya || {};
       const fare = isTaxi ? 35 : 15;
       if (this.money < fare) { this.popup(this.player.x, this.player.y - 30, `Ücret ₺${fare}!`, '#ef4444'); return; }
       this.money -= fare;
-      if (this.delivery.active) this.cancelDelivery(`${isTaxi ? 'Taksi' : 'Otobüs'} kullanıldığı için kurye görevi iptal edildi.`);
+      if (this.delivery.active) {
+        if (this.delivery.isRush) this.failRushDelivery(true);
+        else this.cancelDelivery(`${isTaxi ? 'Taksi' : 'Otobüs'} kullanıldığı için kurye görevi iptal edildi.`);
+      }
       this.player.inCar = false; this.player.onBike = false; this.player.inBoat = false; this.player.swimming = false;
       this.player.x = bs.spawnX; this.player.y = bs.spawnY;
       this.cam.x = bs.spawnX; this.cam.y = bs.spawnY;
@@ -1793,20 +2539,51 @@ window.YasamDunya = window.YasamDunya || {};
     renderBankModal() {
       const rate = this.uniCerts.has('cert_fin') ? 0.12 : 0.08;
       const pctTxt = this.uniCerts.has('cert_fin') ? '%12' : '%8';
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
       const banner = document.getElementById('bankBalanceBanner');
       if (banner) {
         const estInterest = Math.floor(this.bankBalance * rate);
+        const rentInfo = (this.rentStress && this.rentDebt > 0)
+          ? ` · ⚠️ Borç: ₺${this.rentDebt}`
+          : ` · 🏠 Kira: ₺${this.getRentBillAmount()} (${this.getDaysUntilRent()}g)`;
         banner.replaceChildren(
           makeTxt('💵 Cüzdan: '),
           makeEl('b', null, `₺${Math.floor(this.money).toLocaleString()}`),
           makeTxt(' · 🏦 Banka: '),
           makeEl('b', { style: { color: '#4ade80' } }, `₺${Math.floor(this.bankBalance).toLocaleString()}`),
           makeTxt(' '),
-          makeEl('span', { style: { color: '#fde047' } }, `(+₺${estInterest}/gün ${pctTxt} faiz)`)
+          makeEl('span', { style: { color: '#fde047' } }, `(+₺${estInterest}/gün ${pctTxt} faiz)`),
+          makeEl('span', { style: { color: this.rentStress ? '#fca5a5' : '#cbd5e1' } }, rentInfo)
         );
       }
       const grid = document.getElementById('bankActionsGrid');
       if (!grid) return;
+      const frag = document.createDocumentFragment();
+      if (this.rentStress || this.rentDebt > 0) {
+        const due = Math.max(1, this.rentDebt || this.getRentBillAmount());
+        const canClear = (Math.floor(this.money) + Math.floor(this.bankBalance)) >= due;
+        const dFmt = YD.fmtMoney ? YD.fmtMoney(due) : `₺${due}`;
+        frag.appendChild(makeEl('div', { className: 'shop-item' },
+          makeEl('div', { style: { fontSize: '22px' } }, '🏠'),
+          makeEl('div', { style: { flex: '1', minWidth: '0' } },
+            makeEl('div', { style: { fontWeight: '800', color: '#fca5a5' } },
+              isEn ? `Clear Overdue Rent & Kitchen Debt (${dFmt})` : `Kira & Mutfak Borcunu Kapat (${dFmt})`
+            ),
+            makeEl('div', { style: { fontSize: '11px', color: '#cbd5e1' } },
+              isEn ? 'Removes Living Stress & restores Max Energy cap back to 100%!' : 'Geçim Stresini kaldırır ve Enerji tavanını yeniden %100 yapar!'
+            )
+          ),
+          makeEl('button', {
+            id: 'btnPayOverdueRent',
+            className: 'shop-buy-btn',
+            disabled: !canClear,
+            style: !canClear ? { opacity: '0.38', cursor: 'not-allowed', filter: 'grayscale(0.7)' } : null,
+            onClick: !canClear ? null : () => {
+              this.payOverdueRent();
+            }
+          }, isEn ? 'PAY NOW' : 'BORCU ÖDE')
+        ));
+      }
       const acts = [
         { id: 'dep_50',  ico: '📥', title: '₺50 Yatır',        sub: `Birikimine günlük ${pctTxt} faiz işler`, dis: this.money < 50 },
         { id: 'dep_200', ico: '💰', title: '₺200 Yatır',       sub: 'Hızlı tasarruf + yüksek günlük faiz',   dis: this.money < 200 },
@@ -1814,7 +2591,6 @@ window.YasamDunya = window.YasamDunya || {};
         { id: 'wdr_50',  ico: '📤', title: '₺50 Çek',          sub: 'Cüzdanına anında nakit al',             dis: this.bankBalance < 50 },
         { id: 'wdr_all', ico: '💵', title: 'Hepsini Çek',      sub: `₺${Math.floor(this.bankBalance)} cüzdana aktar`, dis: this.bankBalance < 1 }
       ];
-      const frag = document.createDocumentFragment();
       acts.forEach((a) => {
         frag.appendChild(makeEl('div', { className: 'shop-item' },
           makeEl('div', { style: { fontSize: '22px' } }, a.ico),
@@ -1869,7 +2645,7 @@ window.YasamDunya = window.YasamDunya || {};
       YD.RECIPES.forEach((r) => {
         const canCook = Object.entries(r.ingredients).every(([k, need]) => (this.bag[k] || 0) >= need);
         const haveQty = this.bag[r.id] || 0;
-        const sellVal = Math.round(r.sell * (culBonus ? 1.35 : 1.0));
+        const sellVal = this.getBagSellValue(r.id);
         frag.appendChild(makeEl('div', { className: 'shop-item' },
           makeEl('div', { style: { fontSize: '24px' } }, r.icon),
           makeEl('div', { style: { flex: '1', minWidth: '0' } },
@@ -1894,7 +2670,7 @@ window.YasamDunya = window.YasamDunya || {};
                 if (!info || !this.bag[r.id]) return;
                 this.bag[r.id]--;
                 this.hunger = Math.min(100, this.hunger + info.hunger);
-                this.energy = Math.min(100, this.energy + info.energy);
+                this.energy = Math.min(this.getMaxEnergy(), this.energy + info.energy);
                 this.health = Math.min(100, this.health + info.health);
                 this.happiness = Math.min(100, this.happiness + 18);
                 this.audio.pickup();
@@ -2238,7 +3014,7 @@ window.YasamDunya = window.YasamDunya || {};
         const cost = this.ownsCafe ? 0 : 25;
         if (this.money < cost) { this.popup(this.player.x, this.player.y - 30, 'Yetersiz Bakiye!', '#ef4444'); return; }
         this.money -= cost;
-        this.energy = Math.min(100, this.energy + 35);
+        this.energy = Math.min(this.getMaxEnergy(), this.energy + 35);
         this.hunger = Math.min(100, this.hunger + 35);
         this.happiness = Math.min(100, this.happiness + 18);
         this.audio.pickup();
@@ -2402,7 +3178,7 @@ window.YasamDunya = window.YasamDunya || {};
       if (!this.barista.active) return;
       this.barista.active = false;
       document.getElementById('baristaWrap').classList.add('hidden');
-      const earned = this.barista.score;
+      const earned = Math.round(this.barista.score * this.getEconomyIncomeMult('work'));
       const served = this.barista.served;
       this.energy = Math.max(0, this.energy - 14);
       this.timeMinutes += 60;
@@ -2492,7 +3268,7 @@ window.YasamDunya = window.YasamDunya || {};
       } else if (k === 'bed') {
         this.startNextDay(false);
       } else if (k === 'espresso') {
-        this.energy = Math.min(100, this.energy + 25);
+        this.energy = Math.min(this.getMaxEnergy(), this.energy + 25);
         this.happiness = Math.min(100, this.happiness + 10);
         this.audio.pickup();
         this.burst(hp.x, hp.y, '#fb923c', 12);
@@ -2504,14 +3280,11 @@ window.YasamDunya = window.YasamDunya || {};
         this.burst(hp.x, hp.y, '#4ade80', 12);
         this.popup(hp.x, hp.y - 26, '🪴 Bitkilerle Huzur! +12 Sağlık', '#4ade80');
       } else if (k === 'pc') {
-        if (this.energy < 18) { this.popup(hp.x, hp.y - 26, 'Çok yorgunsun, yatağa git! 🛏️', '#ef4444'); return; }
-        this.energy = Math.max(0, this.energy - 18); this.money += 95; this.addXp(22); this.timeMinutes += 75;
-        this.audio.coin(); this.burst(hp.x, hp.y, '#38bdf8', 14);
-        this.popup(hp.x, hp.y - 26, '🖥️ Remote İş Tamam! +₺95', '#4ade80');
-        this.advanceQuest('q_work', 1);
+        this.doRemoteWork();
+        return;
       } else if (k === 'sofa') {
         this.happiness = Math.min(100, this.happiness + 35);
-        this.energy = Math.min(100, this.energy + 15);
+        this.energy = Math.min(this.getMaxEnergy(), this.energy + 15);
         this.timeMinutes += 45; this.audio.pickup();
         this.popup(hp.x, hp.y - 26, '🛋️ Süper Film Molası! +35 Mutluluk', '#38bdf8');
       } else if (k === 'guitar') {
@@ -2522,6 +3295,27 @@ window.YasamDunya = window.YasamDunya || {};
       }
       this.checkAchievements();
       this.saveGame();
+    }
+
+    doRemoteWork() {
+      const ref = this.scene === 'home' ? this.homePlayer : this.player;
+      const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+      if (this.energy < 18) {
+        this.popup(ref.x, ref.y - 26, isEn ? 'Too tired! Get some sleep! 🛏️' : 'Çok yorgunsun, yatağa git! 🛏️', '#ef4444');
+        return;
+      }
+      const basePay = Math.round(95 * this.getEconomyIncomeMult('work'));
+      this.startSkillCheck({
+        id: 'remote',
+        icon: '🖥️',
+        title: ['Evden Remote Mesai', 'Remote PC Shift'],
+        basePay,
+        baseXp: 24,
+        energyCost: 18,
+        hungerCost: 10,
+        timeCost: 75,
+        questId: 'q_work'
+      });
     }
 
     updateHome(dt) {
@@ -2612,10 +3406,11 @@ window.YasamDunya = window.YasamDunya || {};
         const fee = Math.min(this.money, 40);
         this.money -= fee;
         this.health = 85;
-        this.energy = Math.max(55, this.energy);
+        this.energy = Math.min(this.getMaxEnergy(), Math.max(55, this.energy));
         p.inCar = false; p.onBike = false; p.inBoat = false; p.swimming = false;
         p.vx = 0; p.vy = 0;
         if (this.fishing.active) this.stopFishing();
+        if (this.skillCheck.active) this.stopSkillCheck();
         if (this.barista.active) this.finishBaristaShift(true);
         this.clearAllKeys();
         // Wake up right outside Şehir Hastanesi!
@@ -2634,7 +3429,9 @@ window.YasamDunya = window.YasamDunya || {};
       if (['tomato', 'strawberry', 'sunflower', 'berry', 'mushroom'].includes(k) && this.uniCerts.has('cert_agri')) mult *= 1.35;
       if (['grilled', 'soup', 'pie', 'feast'].includes(k) && this.uniCerts.has('cert_culinary')) mult *= 1.35;
       if (this.getBestFriendCount() >= 2) mult *= 1.15;
-      return Math.round(info.sell * mult);
+      const mktCat = (k === 'fish' || k === 'goldfish') ? 'fish' : 'sell';
+      mult *= this.getEconomyIncomeMult(mktCat);
+      return Math.max(1, Math.round(info.sell * mult));
     }
 
     renderBag() {
@@ -2679,7 +3476,7 @@ window.YasamDunya = window.YasamDunya || {};
                 this.bag[k]--;
                 this.hunger = Math.min(100, this.hunger + info.hunger);
                 this.health = Math.min(100, this.health + info.health);
-                this.energy = Math.min(100, this.energy + info.energy);
+                this.energy = Math.min(this.getMaxEnergy(), this.energy + info.energy);
                 this.audio.pickup();
                 this.renderBag(); this.saveGame();
               }
@@ -2775,23 +3572,23 @@ window.YasamDunya = window.YasamDunya || {};
       if (acts) {
         const aFrag = document.createDocumentFragment();
         if (this.homeDecor.has('pc_desk')) {
+          const remoteBase = Math.round(95 * this.getEconomyIncomeMult('work'));
           aFrag.appendChild(makeEl('button', {
             className: 'hud-btn gold',
             id: 'actRemoteWork',
             onClick: () => {
-              if (this.energy < 18) { this.popup(this.player.x, this.player.y - 30, 'Çok yorgunsun, uyu!', '#ef4444'); return; }
-              this.energy = Math.max(0, this.energy - 18); this.money += 95; this.addXp(22); this.timeMinutes += 75;
-              this.audio.coin(); this.popup(this.player.x, this.player.y - 34, '🖥️ Remote İş! +₺95', '#4ade80');
-              this.advanceQuest('q_work', 1); this.checkAchievements(); this.saveGame();
+              this.toggleHome(false);
+              this.doRemoteWork();
             }
-          }, '🖥️ Evden Çalış (+₺95)'));
+          }, `🖥️ Evden Çalış (~₺${remoteBase} · Ustalık Barı)`));
         }
         if (this.homeDecor.has('sofa_tv')) {
           aFrag.appendChild(makeEl('button', {
             className: 'hud-btn',
             id: 'actWatchTv',
             onClick: () => {
-              this.happiness = Math.min(100, this.happiness + 35); this.energy = Math.min(100, this.energy + 15);
+              this.happiness = Math.min(100, this.happiness + 35);
+              this.energy = Math.min(this.getMaxEnergy(), this.energy + 15);
               this.timeMinutes += 45; this.audio.pickup();
               this.popup(this.player.x, this.player.y - 34, '🛋️ Süper Film! +35 Mutluluk', '#38bdf8');
               this.saveGame();
@@ -2855,12 +3652,39 @@ window.YasamDunya = window.YasamDunya || {};
           makeEl('b', null, ev.name)
         );
       }
+      const lb = document.getElementById('ledgerQuestBanner');
+      if (lb) {
+        const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+        const st = this.ledgerStage || 0;
+        const npcs = YD.LEDGER_NPCS || [];
+        const curNpc = npcs[st];
+        const dispNpc = curNpc ? (isEn ? (curNpc.en || curNpc.name) : curNpc.name) : '';
+        const headTxt = st >= 3
+          ? (isEn ? '🏅 Master\'s Lost Ledger (3/3) — Master\'s Seal Active ✓' : '🏅 Kayıp Usta Defteri (3/3) — Usta Mührü Aktif ✓')
+          : (isEn ? `📜 Side Story: The Master's Lost Ledger (${st}/3) → ${dispNpc}` : `📜 Yan Hikâye: Kayıp Usta Defteri (${st}/3) → ${dispNpc}`);
+        const subTxt = st >= 3
+          ? (isEn ? 'Permanent +20% Work/Sale/Courier Earnings · +25% Gold Skill Zone · -15% Rent!' : 'Kalıcı +%20 İş/Satış/Kurye Kazancı · +%25 Geniş Altın Bar · -%15 Kira İndirimi!')
+          : (isEn ? 'Unite Kemal Usta → Rüstem Reis → Ayşe Teyze to unlock the permanent Master\'s Seal!' : 'Kemal Usta → Rüstem Reis → Ayşe Teyze zincirini tamamla, kalıcı Usta Mührü kazan!');
+        lb.replaceChildren(
+          makeEl('div', { style: { flex: '1', minWidth: '0' } },
+            makeEl('div', { style: { fontWeight: '800', color: '#fde047', fontSize: '13px' } }, headTxt),
+            makeEl('div', { style: { fontSize: '11px', color: '#cbd5e1', marginTop: '2px' } }, subTxt)
+          ),
+          makeEl('button', {
+            type: 'button',
+            id: 'btnOpenLedgerFromQuests',
+            className: 'hud-btn gold',
+            onClick: () => this.openLedgerModal()
+          }, st >= 3 ? (isEn ? '🏅 SEAL' : '🏅 MÜHÜR') : (isEn ? '📜 DETAILS' : '📜 DETAY'))
+        );
+      }
       const box = document.getElementById('questList');
       if (box) {
         const Q_ICONS = {
           q_animals: '🐾', q_cook: '🍳', q_photo: '📸', q_uni: '🎓', q_forest: '🍄',
           q_fish: '🎣', q_garden: '🌱', q_cafe: '☕', q_delivery: '📦', q_island: '🏝️',
-          q_mountain: '🏔️', q_park: '🏃', q_work: '💼', q_swim: '🏊', q_dilemma: '⚖️'
+          q_mountain: '🏔️', q_park: '🏃', q_work: '💼', q_swim: '🏊', q_dilemma: '⚖️',
+          q_mastery: '⚡', q_rush: '⏱️', q_ledger: '📜'
         };
         const qFrag = document.createDocumentFragment();
         // Show active quests first, completed quests cleanly below
@@ -2915,8 +3739,9 @@ window.YasamDunya = window.YasamDunya || {};
       this.fishing.pos = 0.05; this.fishing.dir = 1;
       this.fishing.speed = this.inventory.has('rod') ? 1.25 : 1.65;
       const bfWide = this.getBestFriendCount() >= 2 ? 1.2 : 1.0;
+      const sealWide = this.hasMasterSeal() ? YD.MASTER_SEAL_BONUS.goldZoneMult : 1.0;
       const basePct = this.inventory.has('rod') ? 24 : 15;
-      document.getElementById('fishSweetZone').style.width = `${Math.round(basePct * bfWide)}%`;
+      document.getElementById('fishSweetZone').style.width = `${Math.min(48, Math.round(basePct * bfWide * sealWide))}%`;
       document.getElementById('fishingBarWrap').classList.remove('hidden');
       this.audio.splash();
       this.completeStarterTask('st_fish');
@@ -2931,7 +3756,8 @@ window.YasamDunya = window.YasamDunya || {};
       if (!this.fishing.active) return;
       const dist = Math.abs(this.fishing.pos - 0.5);
       const bfWide = this.getBestFriendCount() >= 2 ? 1.2 : 1.0;
-      const sweetHalf = (this.inventory.has('rod') ? 0.12 : 0.075) * bfWide;
+      const sealWide = this.hasMasterSeal() ? YD.MASTER_SEAL_BONUS.goldZoneMult : 1.0;
+      const sweetHalf = (this.inventory.has('rod') ? 0.12 : 0.075) * bfWide * sealWide;
       const bonus = ((this.weatherIdx === 1 || this.weatherIdx === 2) ? 1.35 : 1.0) * (this.dailyEventIdx === 1 ? 2.0 : 1.0);
 
       this.stopFishing();
@@ -2940,7 +3766,7 @@ window.YasamDunya = window.YasamDunya || {};
 
       if (dist <= sweetHalf) {
         this.bag.goldfish = (this.bag.goldfish || 0) + 1;
-        const instantBonus = Math.round(70 * bonus);
+        const instantBonus = Math.round(70 * bonus * this.getEconomyIncomeMult('fish'));
         this.money += instantBonus;
         this.happiness = Math.min(100, this.happiness + 22);
         this.addXp(38);
@@ -2968,6 +3794,23 @@ window.YasamDunya = window.YasamDunya || {};
       const p = this.player;
       let best = null, bestScore = Infinity;
       const offer = (score, obj) => { if (score < bestScore) { bestScore = score; best = obj; } };
+
+      if (this.rushOffer && !this.delivery.active) {
+        const ro = this.rushOffer;
+        const d = Math.hypot(p.x - ro.pickupX, p.y - ro.pickupY);
+        if (d < 72) {
+          const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+          const tgtName = YD.tr ? YD.tr(ro.target.name) : ro.target.name;
+          const mFmt = YD.fmtMoney ? YD.fmtMoney(ro.reward) : `₺${ro.reward}`;
+          offer(d - 7, {
+            kind: 'rush_offer',
+            ref: ro,
+            text: isEn
+              ? `[E] ⚡ Rush Courier: ${tgtName} (${ro.duration}s · +${mFmt})`
+              : `[E] ⚡ Acil Teslimat: ${tgtName} (${ro.duration}sn · +${mFmt})`
+          });
+        }
+      }
 
       if (this.activeDilemma && !this.activeDilemma.resolved) {
         const dl = this.activeDilemma;
@@ -3057,6 +3900,10 @@ window.YasamDunya = window.YasamDunya || {};
       const p = this.player;
       const bonusMult = this.inventory.has('sisyphus') ? 1.4 : 1.0;
 
+      if (target.kind === 'rush_offer') {
+        this.acceptRushOffer();
+        return;
+      }
       if (target.kind === 'dilemma') {
         this.toggleDilemma(true);
         return;
@@ -3108,7 +3955,7 @@ window.YasamDunya = window.YasamDunya || {};
         this.enterHome();
         return;
       } else if (target.kind === 'lodge' || target.kind === 'hotspring') {
-        this.health = 100; this.energy = Math.min(100, this.energy + 45);
+        this.health = 100; this.energy = Math.min(this.getMaxEnergy(), this.energy + 45);
         this.happiness = Math.min(100, this.happiness + 30); this.timeMinutes += 40;
         this.audio.pickup(); this.burst(p.x, p.y, '#2dd4bf', 20);
         this.popup(p.x, p.y - 36, '♨️ Karlı Zirve & Kaplıca Şifası!', '#2dd4bf');
@@ -3153,7 +4000,7 @@ window.YasamDunya = window.YasamDunya || {};
       } else if (target.kind === 'shop') {
         this.toggleShop(true);
       } else if (target.kind === 'campfire') {
-        this.energy = Math.min(100, this.energy + 30);
+        this.energy = Math.min(this.getMaxEnergy(), this.energy + 30);
         this.happiness = Math.min(100, this.happiness + 22);
         this.health = Math.min(100, this.health + 15);
         this.timeMinutes += 45; this.audio.pickup();
@@ -3178,7 +4025,7 @@ window.YasamDunya = window.YasamDunya || {};
         this.addXp(20);
         if (!this.fountainWishedToday) {
           this.fountainWishedToday = true;
-          this.energy = Math.min(100, this.energy + 25);
+          this.energy = Math.min(this.getMaxEnergy(), this.energy + 25);
           this.health = Math.min(100, this.health + 20);
           if (Math.random() < 0.45) {
             this.money += 45;
@@ -3195,7 +4042,7 @@ window.YasamDunya = window.YasamDunya || {};
           return;
         }
         this.money -= 15;
-        this.energy = Math.min(100, this.energy + 32);
+        this.energy = Math.min(this.getMaxEnergy(), this.energy + 32);
         this.happiness = Math.min(100, this.happiness + 28);
         this.hunger = Math.min(100, this.hunger + 22);
         this.addXp(14);
@@ -3215,7 +4062,7 @@ window.YasamDunya = window.YasamDunya || {};
         this.popup(p.x, p.y - 34, '🏃 Harika Antrenman! +Sağlık', '#4ade80');
         this.advanceQuest('q_park', 1);
       } else if (target.kind === 'relax') {
-        this.energy = Math.min(100, this.energy + 22); this.happiness = Math.min(100, this.happiness + 24);
+        this.energy = Math.min(this.getMaxEnergy(), this.energy + 22); this.happiness = Math.min(100, this.happiness + 24);
         this.timeMinutes += 30;
         this.audio.quack();
         let msg = '🦆 VAK VAK! Ördekleri Besledin (+Mutluluk)';
@@ -3323,7 +4170,6 @@ window.YasamDunya = window.YasamDunya || {};
         this.age++;
       }
       this.timeMinutes = 7 * 60 + 30;
-      this.energy = fainted ? 75 : 100;
       this.health = Math.min(100, this.health + 20 + (this.homeDecor.has('plants') ? 15 : 0));
       this.happiness = Math.min(100, this.happiness + (this.homeDecor.has('espresso_m') ? 15 : 0));
       this.hunger = Math.max(45, this.hunger - 12);
@@ -3334,9 +4180,12 @@ window.YasamDunya = window.YasamDunya || {};
       this.world.island.chestOpened = false;
       if (this.delivery.active) this.cancelDelivery('');
       if (this.fishing.active) this.stopFishing();
+      if (this.skillCheck.active) this.stopSkillCheck();
       if (this.barista.active) this.finishBaristaShift(true);
       if (this.hasOpenModal()) this.closeAllModals();
+      this.rollDailyMarket();
       this.spawnDailyDilemma(true);
+      this.spawnRushOffer(true);
       this.audio.sleep();
 
       // Passive Daily Cafe Profit if player owns the cafe!
@@ -3358,13 +4207,15 @@ window.YasamDunya = window.YasamDunya || {};
         this.bankBalance += interest;
         extraMsg += ` • 🏦 Faiz +₺${interest}`;
       }
-      // Modest real-life utility bill every 3rd day (eco-discount if you own indoor plants!)
-      if (this.day % 3 === 0) {
-        const bill = this.homeDecor.has('plants') ? 25 : 45;
-        if (this.money >= bill) {
-          this.money -= bill;
-          extraMsg += ` • 💡 Fatura -₺${bill}`;
-        }
+      // v14.0: City-scaled 3-Day Rent & Kitchen Bill (streak reward on time, Living Stress if unpaid!)
+      if (this.day % (YD.RENT_CYCLE_DAYS || 3) === 0) {
+        extraMsg += this.processTriDailyRent();
+      }
+      this.energy = Math.min(this.getMaxEnergy(), fainted ? 75 : 100);
+
+      const mkt = this.getMarket();
+      if (mkt && !(this.chapters && this.chapters.ch && this.chapters.ch.final)) {
+        extraMsg += ` • ${mkt.badge[0]}`;
       }
 
       const r = Math.random();
@@ -3411,6 +4262,7 @@ window.YasamDunya = window.YasamDunya || {};
         this.closeAllModals();
       }
       if (next && this.fishing.active) this.stopFishing();
+      if (next && this.skillCheck.active) this.stopSkillCheck();
       if (next && this.barista.active) this.finishBaristaShift(true);
       const btn = document.getElementById('btnAutoPilot');
       if (btn) btn.classList.toggle('swarm-active', next);
@@ -3548,7 +4400,7 @@ window.YasamDunya = window.YasamDunya || {};
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       this.world.resolveCollisions(p, false);
-      this.energy = Math.max(0, this.energy - 0.35 * dt);
+      this.energy = Math.max(0, this.energy - 0.35 * this.getDiffCfg().needDrainMult * dt);
       return dist;
     }
 
@@ -3595,8 +4447,14 @@ window.YasamDunya = window.YasamDunya || {};
         }
       }
 
-      // 3) Auto-Chef, Auto-Eat, Surplus Market Sales & Smart Equipment/Diploma Upgrades!
+      // 3) Auto-Chef, Auto-Eat, Rent Debt Clear, Surplus Market Sales & Smart Equipment/Diploma Upgrades!
       if (this.autoPilot.actionCd <= 0) {
+        if ((this.rentStress || this.rentDebt > 0) && (Math.floor(this.money) + Math.floor(this.bankBalance)) >= this.rentDebt) {
+          if (this.payOverdueRent()) {
+            this.autoPilot.actionCd = 0.6;
+          }
+        }
+
         // A) Cook any gourmet recipe whose ingredients are ready in bag
         for (const r of [...YD.RECIPES].reverse()) {
           const canCook = Object.entries(r.ingredients).every(([k, need]) => (this.bag[k] || 0) >= need);
@@ -3622,7 +4480,7 @@ window.YasamDunya = window.YasamDunya || {};
               const info = YD.BAG_ITEMS[fk];
               this.bag[fk]--;
               this.hunger = Math.min(100, this.hunger + info.hunger);
-              this.energy = Math.min(100, this.energy + info.energy);
+              this.energy = Math.min(this.getMaxEnergy(), this.energy + info.energy);
               this.health = Math.min(100, this.health + info.health);
               this.audio.pickup();
               this.popup(p.x, p.y - 34, `🤖🍽️ ${info.icon} ${info.name} Yendi!`, '#4ade80');
@@ -3650,7 +4508,7 @@ window.YasamDunya = window.YasamDunya || {};
         }
 
         // D) Smart Autonomous Upgrades (Shop Items, University Diplomas, Home Decor & Cafe Ownership!)
-        const reserve = 110;
+        const reserve = Math.max(110, this.getRentBillAmount());
         for (const itemId of ['umbrella', 'bike', 'rod', 'pet_dog', 'sisyphus', 'car', 'boat', 'hourglass', 'lantern']) {
           if (!this.inventory.has(itemId)) {
             const item = YD.SHOP_ITEMS.find((i) => i.id === itemId);
@@ -3701,10 +4559,11 @@ window.YasamDunya = window.YasamDunya || {};
 
       // --- PRIORITY DECISION TREE ACROSS THE 4 SWARM ROLES ---
 
-      // PRIORITY 1: Active Express Courier Delivery!
+      // PRIORITY 1: Active Express / Rush Courier Delivery!
       if (this.delivery.active && this.delivery.target) {
         const tgt = this.delivery.target;
-        this.steerAutoPilotTo(tgt.x, tgt.y, dt, '📦 KURYE AJANI', `${tgt.name} noktasına teslimat yapılıyor (${Math.ceil(this.delivery.timeLeft)}sn)...`);
+        const roleLbl = this.delivery.isRush ? '⚡ ACİL KURYE AJANI' : '📦 KURYE AJANI';
+        this.steerAutoPilotTo(tgt.x, tgt.y, dt, roleLbl, `${tgt.name} noktasına teslimat yapılıyor (${Math.ceil(this.delivery.timeLeft)}sn)...`);
         return true;
       }
 
@@ -3731,7 +4590,7 @@ window.YasamDunya = window.YasamDunya || {};
         if (d < 46 && this.autoPilot.actionCd <= 0) {
           const cost = this.ownsCafe ? 0 : 25;
           this.money -= cost;
-          this.energy = Math.min(100, this.energy + 35);
+          this.energy = Math.min(this.getMaxEnergy(), this.energy + 35);
           this.hunger = Math.min(100, this.hunger + 35);
           this.happiness = Math.min(100, this.happiness + 18);
           this.audio.pickup();
@@ -3789,6 +4648,26 @@ window.YasamDunya = window.YasamDunya || {};
         return true;
       }
 
+      // PRIORITY 3.3: 3-Stage Side Story ("Kayıp Usta Defteri" — Hikâye Ajanı)
+      if ((this.ledgerStage || 0) < 3 && !(this.chapters && this.chapters.ch && this.chapters.ch.final)) {
+        const st = this.ledgerStage || 0;
+        const curSt = YD.LOST_LEDGER_STAGES && YD.LOST_LEDGER_STAGES[st];
+        const stNpc = YD.LEDGER_NPCS && YD.LEDGER_NPCS[st];
+        if (curSt && stNpc) {
+          const hasBagItem = this.findLedgerBagItem(curSt.reqItems);
+          const canDo = curSt.reqItems.length === 0 || !!hasBagItem || (curSt.altCost > 0 && this.money >= curSt.altCost + 90);
+          if (canDo) {
+            const liveNpc = (this.npcs || []).find((n) => n.name === stNpc.name) || stNpc;
+            const d = this.steerAutoPilotTo(liveNpc.x, liveNpc.y, dt, '📜 HİKÂYE AJANI', `${stNpc.name} ile Kayıp Usta Defteri (${st + 1}/3) için görüşüyor...`);
+            if (d < 54 && this.autoPilot.actionCd <= 0) {
+              this.advanceLedgerStage(!hasBagItem);
+              this.autoPilot.actionCd = 0.8;
+            }
+            return true;
+          }
+        }
+      }
+
       // PRIORITY 3.5: Active Kader Kavşağı (Crossroads Moral Encounter — Vicdan Ajanı)
       if (this.activeDilemma && !this.activeDilemma.resolved) {
         const dl = this.activeDilemma;
@@ -3798,6 +4677,17 @@ window.YasamDunya = window.YasamDunya || {};
           const can0 = c0 && this.money >= (c0.money < 0 ? Math.abs(c0.money) : 0) && this.energy >= (c0.energy < 0 ? Math.abs(c0.energy) : 0) + 15;
           this.resolveDilemmaChoice(can0 ? 0 : 1);
           this.autoPilot.actionCd = 0.8;
+        }
+        return true;
+      }
+
+      // PRIORITY 3.8: Timed Rush Courier Beacon when equipped with Bike or close to pickup!
+      if (this.rushOffer && !this.delivery.active && this.energy >= 45 && (this.inventory.has('bike') || Math.hypot(p.x - this.rushOffer.pickupX, p.y - this.rushOffer.pickupY) < 420)) {
+        const ro = this.rushOffer;
+        const d = this.steerAutoPilotTo(ro.pickupX, ro.pickupY, dt, '⚡ ACİL KURYE AJANI', 'Haritadaki Acil Teslimat paketini almaya gidiyor...');
+        if (d < 54 && this.autoPilot.actionCd <= 0) {
+          this.acceptRushOffer();
+          this.autoPilot.actionCd = 0.7;
         }
         return true;
       }
@@ -3828,10 +4718,11 @@ window.YasamDunya = window.YasamDunya || {};
         return true;
       }
 
-      if (this.money >= 360) {
+      const bankReserve = Math.max(200, this.getRentBillAmount() + 80);
+      if (this.money >= bankReserve + 180) {
         const d = this.steerAutoPilotTo(this.world.atm.x, this.world.atm.y, dt, '🏦 FİNANS AJANI', 'Fazla nakti Banka ATM\'ye (%8–%12 günlük faiz) yatırıyor...');
         if (d < 44 && this.autoPilot.actionCd <= 0) {
-          const dep = Math.floor(this.money - 160);
+          const dep = Math.floor(this.money - bankReserve);
           if (dep >= 50) {
             this.money -= dep;
             this.bankBalance += dep;
@@ -3871,9 +4762,9 @@ window.YasamDunya = window.YasamDunya || {};
       }
 
       if (this.energy >= 44) {
-        const d = this.steerAutoPilotTo(2762, 1510, dt, '💼 KARİYER AJANI', 'İş Merkezinde vardiya & Ekspres Kurye görevine gidiyor...');
+        const d = this.steerAutoPilotTo(2762, 1510, dt, '💼 KARİYER AJANI', 'İş Merkezinde Ustalık Vardiyası & Kurye görevine gidiyor...');
         if (d < 48 && this.autoPilot.actionCd <= 0) {
-          if (!this.questDone.has('q_delivery') || Math.random() < 0.5) {
+          if (!this.questDone.has('q_delivery') || (this.getMarketMult('courier') > this.getMarketMult('work') && Math.random() < 0.6)) {
             this.startDelivery();
           } else {
             this.doOfficeShift();
@@ -3884,7 +4775,7 @@ window.YasamDunya = window.YasamDunya || {};
       }
 
       // PRIORITY 6: Moderate Energy Exploration — Fishing, Park Duck Feeding, or Scenic Photo Expedition
-      if (!this.questDone.has('q_fish') && this.energy >= 26) {
+      if ((!this.questDone.has('q_fish') || this.getMarketMult('fish') >= 1.5) && this.energy >= 26) {
         const fx = this.world.pier.x + this.world.pier.w / 2;
         const fy = this.world.pier.y + this.world.pier.h - 24;
         const d = this.steerAutoPilotTo(fx, fy, dt, '🎣 KEŞİF AJANI', 'Balık İskelesinde altın balık avına gidiyor...');
@@ -3909,7 +4800,7 @@ window.YasamDunya = window.YasamDunya || {};
       this.audio.updateAmbient(dt, biome, weatherId, {
         indoor: this.scene === 'home',
         hour: (this.timeMinutes % 1440) / 60,
-        action: !!(this.barista.active || this.delivery.active),
+        action: !!(this.barista.active || this.delivery.active || this.skillCheck.active),
       });
     }
 
@@ -3962,9 +4853,29 @@ window.YasamDunya = window.YasamDunya || {};
         return;
       }
 
+      if (this.skillCheck.active) {
+        this.skillCheck.pos += this.skillCheck.dir * this.skillCheck.speed * dt;
+        if (this.skillCheck.pos >= 1) { this.skillCheck.pos = 1; this.skillCheck.dir = -1; }
+        if (this.skillCheck.pos <= 0) { this.skillCheck.pos = 0; this.skillCheck.dir = 1; }
+        const curEl = document.getElementById('skillCursor');
+        if (curEl) curEl.style.left = `${this.skillCheck.pos * 100}%`;
+        if (this.autoPilot.active && Math.abs(this.skillCheck.pos - this.skillCheck.center) <= this.skillCheck.goldHalf * 0.85) {
+          this.resolveSkillCheck();
+        }
+        return;
+      }
+
       if (this.scene === 'home') {
         this.updateHome(dt);
         return;
+      }
+
+      if (!this.rushOffer && !this.delivery.active && !(this.chapters && this.chapters.ch && this.chapters.ch.final)) {
+        this.rushRespawnTimer = Math.max(0, (this.rushRespawnTimer || 0) - dt);
+        if (this.rushRespawnTimer <= 0) {
+          this.spawnRushOffer(true);
+          this.rushRespawnTimer = 35;
+        }
       }
 
       this.timeMinutes += dt * 2.4;
@@ -3987,6 +4898,7 @@ window.YasamDunya = window.YasamDunya || {};
 
       const p = this.player;
       p.speechTimer = Math.max(0, p.speechTimer - dt);
+      const drainMult = this.getDiffCfg().needDrainMult;
 
       const swarmHandledMove = this.updateAutoPilot(dt);
 
@@ -4117,7 +5029,7 @@ window.YasamDunya = window.YasamDunya || {};
           this.happiness = Math.min(100, this.happiness + dt * (this.dailyEventIdx === 1 ? 6 : 3.5));
           if (this.world.isInHotSpring(p.x, p.y)) {
             this.health = Math.min(100, this.health + dt * 6);
-            this.energy = Math.min(100, this.energy + dt * 6);
+            this.energy = Math.min(this.getMaxEnergy(), this.energy + dt * 6);
             if (!this.questDone.has('q_mountain')) this.advanceQuest('q_mountain', 1);
           } else {
             this.swimQuestTimer += dt;
@@ -4126,18 +5038,22 @@ window.YasamDunya = window.YasamDunya || {};
         }
         const sunnyBonus = (this.weatherIdx === 0 && (this.seasonIdx === 0 || this.seasonIdx === 1)) ? 0.8 : 1.0;
         const bfDrain = this.getBestFriendCount() >= 3 ? 0.75 : 1.0;
-        this.energy = Math.max(0, this.energy - (sprinting ? 2.2 : (p.swimming ? 1.4 : 0.4)) * sunnyBonus * bfDrain * dt);
+        this.energy = Math.max(0, this.energy - (sprinting ? 2.2 : (p.swimming ? 1.4 : 0.4)) * sunnyBonus * bfDrain * drainMult * dt);
       }
 
-      // Express Delivery countdown & automatic arrival detection!
+      // Express & Rush Delivery countdown & automatic arrival detection!
       if (this.delivery.active && this.delivery.target) {
         this.delivery.timeLeft -= dt;
         const dTgt = Math.hypot(p.x - this.delivery.target.x, p.y - this.delivery.target.y);
         if (dTgt < 78) {
           this.completeDelivery();
         } else if (this.delivery.timeLeft <= 0) {
-          this.audio.miss();
-          this.cancelDelivery('Süre doldu! Tekrar dene.');
+          if (this.delivery.isRush) {
+            this.failRushDelivery(false);
+          } else {
+            this.audio.miss();
+            this.cancelDelivery('Süre doldu! Tekrar dene.');
+          }
         }
       }
 
@@ -4157,7 +5073,7 @@ window.YasamDunya = window.YasamDunya || {};
         }
       }
 
-      this.hunger = Math.max(0, this.hunger - 0.32 * dt);
+      this.hunger = Math.max(0, this.hunger - 0.32 * drainMult * dt);
       if (this.hunger <= 5) this.health = Math.max(5, this.health - 1.2 * dt);
 
       // Rain / Storm chill realism (100% protected if holding Umbrella or inside Car!)
@@ -4175,7 +5091,7 @@ window.YasamDunya = window.YasamDunya || {};
 
       if (this.energy <= 0) {
         if (this.inventory.has('phoenix')) {
-          this.energy = 65;
+          this.energy = Math.min(this.getMaxEnergy(), 65);
           this.popup(p.x, p.y - 38, '🪶 ANKA TÜYÜ DEVREDE! +65 Enerji', '#fb923c');
           this.burst(p.x, p.y, '#fb923c', 22);
         } else this.startNextDay(true);
@@ -4272,7 +5188,8 @@ window.YasamDunya = window.YasamDunya || {};
           huRow: byId('statHungerFill')?.closest('.mini-stat'),
           haRow: byId('statHappyFill')?.closest('.mini-stat'),
           money: byId('moneyBadge'), level: byId('levelBadge'), xp: byId('xpFill'),
-          clock: byId('clockBadge'), biome: byId('biomeBadge'), buff: byId('buffBadge'),
+          clock: byId('clockBadge'), biome: byId('biomeBadge'),
+          rent: byId('rentBadge'), market: byId('marketBadge'), buff: byId('buffBadge'),
           car: byId('btnCar'), bike: byId('btnBike'), boat: byId('btnBoat'), season: byId('btnSeason'),
           bottom: document.querySelector('.hud-bottom'),
           sRole: byId('swarmRoleBadge'), sTask: byId('swarmActionText'),
@@ -4286,7 +5203,7 @@ window.YasamDunya = window.YasamDunya || {};
 
       // Tactile RPG Interact Badge — instant response, zero DOM churn when unchanged
       const prompt = this.scene === 'home' ? this.findNearestHomeInteraction() : this.findNearestInteraction();
-      const showPrompt = !!(prompt && !this.fishing.active && !this.barista.active && !this.hasOpenModal() && !this.player.inBoat);
+      const showPrompt = !!(prompt && !this.fishing.active && !this.skillCheck.active && !this.barista.active && !this.hasOpenModal() && !this.player.inBoat);
       if (H.prompt) {
         if (showPrompt) {
           const rawTxt = YD.tr ? YD.tr(prompt.text) : prompt.text;
@@ -4342,27 +5259,78 @@ window.YasamDunya = window.YasamDunya || {};
       const xpPct = Math.round(Math.max(0, Math.min(100, (this.xp / Math.max(1, this.level * 100)) * 100)));
       if (H.xp && P.xp !== xpPct) { P.xp = xpPct; H.xp.style.width = `${xpPct}%`; }
 
+      const isEn = !!(YD.I18N && YD.I18N.getLang() === 'en');
       const hrs = Math.floor(this.timeMinutes / 60) % 24;
       const mins = Math.floor(this.timeMinutes % 60);
       const s = YD.SEASONS[this.seasonIdx], w = YD.WEATHERS[this.weatherIdx];
-      const clockKey = `${this.day}:${this.age}:${this.seasonIdx}:${this.weatherIdx}:${hrs}:${mins}:${YD.I18N ? YD.I18N.getLang() : 'tr'}`;
+      const clockKey = `${this.day}:${this.age}:${this.seasonIdx}:${this.weatherIdx}:${hrs}:${mins}:${isEn ? 'en' : 'tr'}`;
       if (P.clockKey !== clockKey) {
         P.clockKey = clockKey;
         const clockTxt = `${s.icon} GÜN ${this.day} • YAŞ ${this.age} • ${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')} • ${w.icon}`;
         if (H.clock) H.clock.textContent = YD.tr ? YD.tr(clockTxt) : clockTxt;
       }
-      const biomeKey = `${biome}:${this.chapterIdx}:${YD.I18N ? YD.I18N.getLang() : 'tr'}`;
+      const biomeKey = `${biome}:${this.chapterIdx}:${isEn ? 'en' : 'tr'}`;
       if (P.biomeKey !== biomeKey) {
         P.biomeKey = biomeKey;
         const biomeTxt = biome === 'home' ? '🏠 EVİNİN İÇİ' : this.world.getBiomeLabel(biome);
         if (H.biome) H.biome.textContent = YD.tr ? YD.tr(biomeTxt) : biomeTxt;
       }
 
+      const isFinalCh = !!(this.chapters && this.chapters.ch && this.chapters.ch.final);
+      if (H.rent) {
+        if (isFinalCh) {
+          if (P.rentKey !== 'final') {
+            P.rentKey = 'final';
+            H.rent.classList.add('hidden');
+          }
+        } else {
+          const bill = this.getRentBillAmount();
+          const days = this.getDaysUntilRent();
+          const rentKey = `${this.rentStress ? 1 : 0}:${this.rentDebt}:${bill}:${days}:${this.rentStreak}:${isEn ? 'en' : 'tr'}`;
+          if (P.rentKey !== rentKey) {
+            P.rentKey = rentKey;
+            H.rent.classList.remove('hidden', 'rent-ok', 'rent-streak', 'rent-stress');
+            if (this.rentStress && this.rentDebt > 0) {
+              const dFmt = YD.fmtMoney ? YD.fmtMoney(this.rentDebt) : `₺${this.rentDebt}`;
+              H.rent.textContent = isEn
+                ? `⚠️ Stress: ${dFmt} (⚡${this.getMaxEnergy()})`
+                : `⚠️ Geçim Stresi: ${dFmt} (⚡${this.getMaxEnergy()})`;
+              H.rent.classList.add('rent-stress');
+            } else {
+              const bFmt = YD.fmtMoney ? YD.fmtMoney(bill) : `₺${bill}`;
+              const stTag = this.rentStreak > 0 ? ` 🔥x${this.rentStreak}` : '';
+              H.rent.textContent = isEn
+                ? `🏠 Rent: ${bFmt} (${days}d)${stTag}`
+                : `🏠 Kira: ${bFmt} (${days}g)${stTag}`;
+              H.rent.classList.add(this.rentStreak > 0 ? 'rent-streak' : 'rent-ok');
+            }
+          }
+        }
+      }
+
+      if (H.market) {
+        if (isFinalCh) {
+          if (P.mktKey !== 'final') {
+            P.mktKey = 'final';
+            H.market.classList.add('hidden');
+          }
+        } else {
+          const mkt = this.getMarket();
+          const mktKey = `${mkt ? mkt.id : ''}:${isEn ? 'en' : 'tr'}`;
+          if (P.mktKey !== mktKey && mkt) {
+            P.mktKey = mktKey;
+            H.market.classList.remove('hidden', 'mkt-up', 'mkt-down');
+            H.market.textContent = isEn ? mkt.badge[1] : mkt.badge[0];
+            H.market.classList.add(mkt.trend === 'down' ? 'mkt-down' : 'mkt-up');
+          }
+        }
+      }
+
       if (H.buff) {
-        const isEn = YD.I18N && YD.I18N.getLang() === 'en';
         const bf = this.getBestFriendCount();
         let buffTxt = '';
-        if (this.dailyEventIdx === 1) buffTxt = isEn ? '🎉 2x Beach' : '🎉 2x Sahil';
+        if (this.hasMasterSeal()) buffTxt = isEn ? '🏅 Master\'s Seal' : '🏅 Usta Mührü';
+        else if (this.dailyEventIdx === 1) buffTxt = isEn ? '🎉 2x Beach' : '🎉 2x Sahil';
         else if (bf >= 1) buffTxt = isEn ? `🌟 ${bf}× Keepsake` : `🌟 ${bf}× Yadigâr`;
         else if (w.id === 'storm') buffTxt = isEn ? '⚡ +35% Fish' : '⚡ +35% Balık';
         else if (w.id === 'rain') buffTxt = isEn ? '🌧️ Auto-Water' : '🌧️ Oto-Sulama';
@@ -4414,8 +5382,11 @@ window.YasamDunya = window.YasamDunya || {};
 
       if (this.delivery.active && this.delivery.target) {
         const distM = Math.round(Math.hypot(this.player.x - this.delivery.target.x, this.player.y - this.delivery.target.y) / 4);
-        const delTxt = `📦 Hedef: ${this.delivery.target.name}`;
-        setTxt(H.dTgt, 'dTgt', YD.tr ? YD.tr(delTxt) : delTxt);
+        const rawTgtName = YD.tr ? YD.tr(this.delivery.target.name) : this.delivery.target.name;
+        const delTxt = this.delivery.isRush
+          ? (isEn ? `⚡ RUSH: ${rawTgtName}` : `⚡ ACİL: ${rawTgtName}`)
+          : (isEn ? `📦 Target: ${rawTgtName}` : `📦 Hedef: ${rawTgtName}`);
+        setTxt(H.dTgt, 'dTgt', delTxt);
         setTxt(H.dTim, 'dTim', `${Math.ceil(this.delivery.timeLeft)}s`);
         setTxt(H.dDst, 'dDst', `${distM}m`);
       }

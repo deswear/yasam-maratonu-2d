@@ -589,14 +589,16 @@
   YD.CHAPTER_REUNION_KEYS = [];
   YD.CHAPTERS.forEach((ch, idx) => ch.npcs.forEach((n) => { if (n.recurring) YD.CHAPTER_REUNION_KEYS.push(`${idx}:${n.name}`); }));
   YD.VICDAN_KEYS = ['friend', 'reunion', 'animal', 'help', 'charity', 'gift', 'rude', 'neglect', 'self', 'selfish'];
-  YD.CHAPTER_STAT_KEYS = ['q_fish', 'q_work', 'q_delivery', 'q_uni', 'q_photo', 'q_cook', 'q_cafe', 'q_animals', 'q_garden', 'q_dilemma', 'reunions'];
+  YD.CHAPTER_STAT_KEYS = ['q_fish', 'q_work', 'q_delivery', 'q_uni', 'q_photo', 'q_cook', 'q_cafe', 'q_animals', 'q_garden', 'q_dilemma', 'q_mastery', 'q_rush', 'q_ledger', 'reunions'];
 
   const QUEST_WORDS = {
     q_fish: T('Balık tut', 'Catch fish'), q_work: T('Vardiya çalış', 'Work shifts'),
     q_delivery: T('Kurye teslimatı yap', 'Complete deliveries'), q_uni: T('Üniversitede sınav geç', 'Pass a university exam'),
     q_photo: T('Fotoğraf çek', 'Take photos'), q_cook: T('Yemek pişir', 'Cook meals'),
     q_cafe: T('Barista vardiyası yap', 'Do barista shifts'), q_animals: T('Hayvan sev / besle', 'Pet or feed animals'),
-    q_garden: T('Bahçede hasat yap', 'Harvest crops'), q_dilemma: T('Kader Kavşağı seçimi yap', 'Resolve Life Crossroads')
+    q_garden: T('Bahçede hasat yap', 'Harvest crops'), q_dilemma: T('Kader Kavşağı seçimi yap', 'Resolve Life Crossroads'),
+    q_mastery: T('Altın Ustalık yakala', 'Hit Critical Mastery'), q_rush: T('Acil Teslimat tamamla', 'Finish Rush Courier'),
+    q_ledger: T('Kayıp Usta Defterini tamamla', 'Complete Lost Ledger')
   };
 
   const VICDAN_LABELS = {
@@ -674,9 +676,17 @@
     // ───────── NPC roster ─────────
     buildNpcs() {
       const ch = this.ch;
-      let list = ch.npcs;
-      if (ch.final) list = this.afterlifeRoster();
-      return list.map((n) => {
+      if (ch.final) {
+        return this.afterlifeRoster().map((n) => {
+          const slot = YD.CHAPTER_SLOTS[n.slot % YD.CHAPTER_SLOTS.length];
+          return {
+            ...n, zone: slot.zone, x: slot.x, y: slot.y, homeX: slot.x, homeY: slot.y,
+            angle: 0, walkCycle: 0, timer: 1 + Math.random() * 3, speech: '', speechTimer: 0, lineIdx: 0,
+            lines: n.lines
+          };
+        });
+      }
+      const chapterNpcs = ch.npcs.map((n) => {
         const slot = YD.CHAPTER_SLOTS[n.slot % YD.CHAPTER_SLOTS.length];
         return {
           ...n, zone: slot.zone, x: slot.x, y: slot.y, homeX: slot.x, homeY: slot.y,
@@ -684,12 +694,21 @@
           lines: n.lines
         };
       });
+      const ledgerNpcs = (YD.LEDGER_NPCS || []).map((n) => ({
+        ...n,
+        isLedgerNpc: true,
+        x: n.x, y: n.y, homeX: n.x, homeY: n.y,
+        angle: 0, walkCycle: 0, timer: 1.5 + Math.random() * 3, speech: '', speechTimer: 0, lineIdx: 0,
+        lines: n.lines
+      }));
+      return [...chapterNpcs, ...ledgerNpcs];
     }
 
-    // Everyone you ever befriended, closest first (Nuri Hoca waits in the afterlife if you knew him)
+    // Everyone you ever befriended, closest first (Nuri Hoca & Ledger Elders wait in the afterlife if you knew them)
     afterlifeRoster() {
       const seen = new Map();
       YD.CHAPTERS.forEach((ch) => ch.npcs.forEach((n) => { if (!seen.has(n.name)) seen.set(n.name, n); }));
+      (YD.LEDGER_NPCS || []).forEach((n) => { if (!seen.has(n.name)) seen.set(n.name, n); });
       const known = [...seen.values()].filter((n) => this.hearts(n.name) >= 1)
         .sort((a, b) => this.hearts(b.name) - this.hearts(a.name)).slice(0, 6);
       return known.map((n, i) => ({ ...n, slot: i, afterlife: true }));
@@ -739,7 +758,8 @@
     goalProgress(goal) {
       const g = this.g;
       if (goal.type === 'friends') {
-        const cur = this.ch.npcs.filter((n) => this.hearts(n.name) >= goal.min).length;
+        const allLocal = [...(this.ch.npcs || []), ...(YD.LEDGER_NPCS || [])];
+        const cur = allLocal.filter((n) => this.hearts(n.name) >= goal.min).length;
         return { cur: Math.min(goal.n, cur), n: goal.n };
       }
       if (goal.type === 'money') {
@@ -773,7 +793,7 @@
       if (!g.chapterStats) g.chapterStats = {};
       if (YD.CHAPTER_STAT_KEYS.includes(questId)) g.chapterStats[questId] = (g.chapterStats[questId] || 0) + 1;
       if (questId === 'q_animals') this.addVicdan(1, 'animal');
-      if (questId === 'q_delivery') this.addVicdan(1, 'help');
+      if (questId === 'q_delivery' || questId === 'q_rush') this.addVicdan(1, 'help');
       this.checkComplete();
     }
 
@@ -808,6 +828,14 @@
     isReunited(name) { return (this.g.reunited || new Set()).has(`${this.idx}:${name}`); }
 
     promptText(npc) {
+      if (npc.isLedgerNpc && (this.g.ledgerStage || 0) < 3) {
+        const st = this.g.ledgerStage || 0;
+        const activeStep = st === npc.ledgerStep;
+        const storyLbl = this.lang() === 'en' ? 'Lost Ledger' : 'Kayıp Usta Defteri';
+        if (activeStep) {
+          return `[E] 📜 ${storyLbl} (${st + 1}/3): ${this.displayName(npc)}`;
+        }
+      }
       const h = this.hearts(npc.name);
       const heartsTxt = h > 0 ? '❤️'.repeat(Math.min(5, h)) : '';
       const canGift = !npc.afterlife && !this.giftedToday.has(npc.name)
@@ -852,6 +880,10 @@
       const g = this.g;
       if (npc.afterlife) {
         g.say(npc, this.afterlifeLine(npc), 5.0);
+        return;
+      }
+      if (npc.isLedgerNpc && (g.ledgerStage || 0) === npc.ledgerStep && g.openLedgerModal) {
+        g.openLedgerModal(npc);
         return;
       }
       const name = npc.name;
@@ -1028,8 +1060,11 @@
         if (ch.final) {
           const seen = new Map();
           YD.CHAPTERS.forEach((c) => c.npcs.forEach((n) => { if (!seen.has(n.name)) seen.set(n.name, n); }));
+          (YD.LEDGER_NPCS || []).forEach((n) => { if (!seen.has(n.name)) seen.set(n.name, n); });
           people = [...seen.values()].filter((n) => this.hearts(n.name) >= 1).sort((a, b) => this.hearts(b.name) - this.hearts(a.name));
-        } else people = ch.npcs;
+        } else {
+          people = [...ch.npcs, ...(YD.LEDGER_NPCS || [])];
+        }
         if (!people.length) frag.appendChild(el('div', 'chapter-empty', this.L(UI.noFriends)));
         people.forEach((n) => {
           const h = this.hearts(n.name);
@@ -1038,7 +1073,14 @@
           card.appendChild(dot);
           card.appendChild(el('b', null, this.displayName(n)));
           card.appendChild(el('span', 'chapter-friend-tier', `${this.tierName(h)} ${h > 0 ? '❤️'.repeat(h) : '🤍'}`));
-          if (!ch.final && n.recurring) {
+          if (!ch.final && n.ledgerStep !== undefined) {
+            const doneStep = (g.ledgerStage || 0) > n.ledgerStep;
+            const activeStep = (g.ledgerStage || 0) === n.ledgerStep;
+            const tag = doneStep
+              ? (this.lang() === 'en' ? '🏅 Master\'s Ledger ✓' : '🏅 Usta Defteri ✓')
+              : (activeStep ? (this.lang() === 'en' ? '📜 Active Story!' : '📜 Aktif Hikâye!') : (this.lang() === 'en' ? '📜 Elder' : '📜 Usta Dostu'));
+            card.appendChild(el('span', 'chapter-friend-tag', tag));
+          } else if (!ch.final && n.recurring) {
             const past = n.knowsVia ? this.hearts(n.knowsVia) : h;
             const tag = this.isReunited(n.name) ? (this.lang() === 'en' ? '🫂 reunited' : '🫂 kavuştunuz')
               : (past > 0 ? this.L(UI.knowsYou) : (this.lang() === 'en' ? '🕰️ from your past' : '🕰️ geçmişinden'));

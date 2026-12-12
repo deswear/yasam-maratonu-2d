@@ -15,7 +15,8 @@ window.YasamDunya = window.YasamDunya || {};
 
   function detectLang() {
     try {
-      const saved = localStorage.getItem(LANG_KEY);
+      const storage = YD.Security && YD.Security.getSafeStorage ? YD.Security.getSafeStorage() : null;
+      const saved = storage ? storage.getItem(LANG_KEY) : null;
       if (saved === 'tr' || saved === 'en') return saved;
     } catch (_) {}
     const nav = String((typeof navigator !== 'undefined' && (navigator.language || navigator.userLanguage)) || 'en').toLowerCase();
@@ -257,6 +258,40 @@ window.YasamDunya = window.YasamDunya || {};
     'Şehirde 1 Vardiya Çalış': 'Complete 1 Shift at Business Center',
     'Turkuaz Denizde Yüz': 'Go Swimming in the Turquoise Sea',
     'Haritada 2 Kader Kavşağı Olayında Seçim Yap': 'Make 2 Choices at Life Crossroads Encounters',
+    'Ustalık Barında 2 Kez Altın Bölge Yakala': 'Hit the Gold Zone Twice on the Mastery Skill Bar',
+    'Haritada 1 ⚡ Acil Teslimat Meydan Okuması Tamamla': 'Complete 1 ⚡ Timed Rush Courier Challenge on the Map',
+    'Yan Hikâye: Kayıp Usta Defteri Zincirini Tamamla': 'Side Story: Complete The Master\'s Lost Ledger Chain',
+    'ZORLUK MODU': 'DIFFICULTY MODE',
+    'Zorluk Modu Değiştir (Normal / Zorlu Maraton)': 'Switch Difficulty (Normal / Hard Marathon)',
+    '3 Günde Bir Kira & Mutfak Faturası': 'Tri-Daily Rent & Living Bill',
+    'Canlı Şehir Piyasası — Detay için tıkla': 'Live City Market — Click for details',
+    'Etkileşim & Ustalık Refleks Barı': 'Interact & Mastery Skill Bar',
+    '🌿 Normal': '🌿 Normal',
+    '🔥 Zorlu Maraton': '🔥 Hard Marathon',
+    '🔥 Zorlu': '🔥 Hard',
+    'Zorluk': 'Mode',
+    '🔥 Zorluk Modu:': '🔥 Difficulty Mode:',
+    'Dengeli kira, klasik yaşam temposu': 'Balanced rent & classic life pace',
+    'x1.55 Kira & Fatura, hızlı Ustalık Barı, +%30 XP & +%18 Kazanç!': 'x1.55 Rent & Bills, faster Skill Bar, +30% XP & +18% Pay!',
+    '⚡ USTALIK REFLEKS BARI — Altın bölgede [SPACE] / [E] bas!': '⚡ MASTERY SKILL BAR — Press [SPACE] / [E] in the GOLD zone!',
+    '⚡ DURDUR! [E / SPACE]': '⚡ STOP! [E / SPACE]',
+    '🟥 Sakarlık x0.55': '🟥 Fumble x0.55',
+    '🟩 İyi İş x1.15': '🟩 Good Work x1.15',
+    '🟨 Kritik Ustalık x1.75': '🟨 Critical Mastery x1.75',
+    '📜 KAYIP USTA DEFTERİ': '📜 THE MASTER\'S LOST LEDGER',
+    'Altın Refleks': 'Golden Reflex', 'Ustalık Barında x3 Kombo Serisine ulaş': 'Reach a x3 Mastery Combo Streak on the Skill Bar',
+    'Yıldırım Kurye': 'Lightning Courier', 'Zamana karşı ⚡ Acil Teslimat tamamla': 'Complete a ⚡ Timed Rush Courier run against the clock',
+    'Usta Mührü': 'Master\'s Seal', 'Kayıp Usta Defteri yan hikâyesini tamamla': 'Complete The Master\'s Lost Ledger 3-stage side story',
+    'Zorlu Maratoncu': 'Hardcore Marathoner', 'Zorlu Maraton modunda kiranı zamanında öde': 'Pay your 3-day rent on time in Hard Marathon mode',
+    'Kemal Usta': 'Master Kemal', 'Rüstem Reis': 'Captain Rüstem', 'Ayşe Teyze': 'Auntie Ayşe',
+    '⚡ ACİL TESLİMAT': '⚡ RUSH COURIER',
+    '📜 USTA DEFTERİ': '📜 LOST LEDGER',
+    'Kira & Mutfak Borcunu Kapat': 'Pay Overdue Rent & Living Debt',
+    'Geçim Stresini kaldırır ve enerji tavanını %100\'e çıkarır!': 'Clears Living Stress and restores max energy to 100%!',
+    '⚡ YILDIRIM AJANI': '⚡ RUSH AGENT',
+    '📜 HİKÂYE AJANI': '📜 STORY AGENT',
+    'Haritadaki ⚡ Acil Teslimat noktasına koşuyor...': 'Sprinting to the map ⚡ Timed Rush Courier beacon...',
+    'Kayıp Usta Defteri yan hikâyesini ilerletiyor...': 'Advancing The Master\'s Lost Ledger side story...',
     'Hayvan Dostu': 'Animal Friend', '3 farklı hayvanla dost ol veya besle': 'Befriend or feed 3 different animals',
     'Usta Şef': 'Master Chef', 'Mutfakta gurme bir yemek pişir': 'Cook a gourmet dish in the kitchen',
     'Doğa Fotoğrafçısı': 'Nature Photographer', 'Kamera [F] ile 3 manzara fotoğrafı çek': 'Take 3 scenic photos with Camera [F]',
@@ -511,6 +546,14 @@ window.YasamDunya = window.YasamDunya || {};
     ['☕ Kafe +', '☕ Cafe +'],
     ['🏦 Faiz +', '🏦 Interest +'],
     ['💡 Fatura -', '💡 Bill -'],
+    ['🏠 Kira -', '🏠 Rent -'],
+    ['🏠 Kira:', '🏠 Rent:'],
+    ['⚠️ Geçim Stresi', '⚠️ Living Stress'],
+    ['Düzenli Yaşam', 'Steady Living'],
+    ['ACİL TESLİMAT:', 'RUSH COURIER:'],
+    ['Acil Teslimat', 'Rush Courier'],
+    ['Kayıp Usta Defteri', 'The Master\'s Lost Ledger'],
+    ['Usta Mührü', 'Master\'s Seal'],
     ['[Finans Ajanı]:', '[Finance Agent]:'],
     ['[Akademi Ajanı]:', '[Academy Agent]:'],
     ['[Ev Ajanı]:', '[Home Agent]:'],
@@ -526,6 +569,7 @@ window.YasamDunya = window.YasamDunya || {};
 
   // Replace known TR entity/item names inside longer dynamic strings
   const SUB_NAMES = [
+    ['Kemal Usta', 'Master Kemal'], ['Rüstem Reis', 'Captain Rüstem'], ['Ayşe Teyze', 'Auntie Ayşe'],
     ['Orman Geyiği', 'Forest Deer'], ['Kızıl Geyik', 'Red Deer'], ['Genç Karaca', 'Young Fawn'],
     ['Pamuk Tavşan', 'Cotton Bunny'], ['Beyaz Tavşan', 'Snow Rabbit'], ['Minik Tavşan', 'Little Bunny'],
     ['Kır Tavşanı', 'Meadow Hare'], ['Hızlı Tavşan', 'Swift Rabbit'],
@@ -644,7 +688,10 @@ window.YasamDunya = window.YasamDunya || {};
   function setLang(lang) {
     if (lang !== 'tr' && lang !== 'en') return;
     curLang = lang;
-    try { localStorage.setItem(LANG_KEY, lang); } catch (_) {}
+    try {
+      const storage = YD.Security && YD.Security.getSafeStorage ? YD.Security.getSafeStorage() : null;
+      if (storage) storage.setItem(LANG_KEY, lang);
+    } catch (_) {}
     applyDom();
   }
 
