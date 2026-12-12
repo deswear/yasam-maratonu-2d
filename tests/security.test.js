@@ -59,6 +59,7 @@ test('index.html and dunya.html stay in sync, enforce Referrer-Policy & strict C
       .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '<script></script>')
       .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '<style></style>');
     assert.doesNotMatch(markupOnly, /\son[a-z]+\s*=/i, `${name} must not contain inline on* attributes`);
+    assert.doesNotMatch(markupOnly, /\sstyle\s*=/i, `${name} must not contain inline style= attributes`);
 
     const secPos = html.indexOf('src="dunya/src/security.js');
     const gamePos = html.indexOf('src="dunya/src/game.js');
@@ -66,7 +67,7 @@ test('index.html and dunya.html stay in sync, enforce Referrer-Policy & strict C
   }
 });
 
-test('no unsafe innerHTML/eval/Function sinks exist in dunya/src/*.js', () => {
+test('no unsafe innerHTML/eval/Function sinks exist in dunya/src/*.js and raw localStorage is confined to security.js', () => {
   const srcDir = path.join(ROOT, 'dunya', 'src');
   const files = fs.readdirSync(srcDir).filter((f) => f.endsWith('.js'));
   for (const f of files) {
@@ -78,6 +79,9 @@ test('no unsafe innerHTML/eval/Function sinks exist in dunya/src/*.js', () => {
     assert.doesNotMatch(code, /document\.write\s*\(/, `${f} must not call document.write`);
     assert.doesNotMatch(code, /\beval\s*\(/, `${f} must not call eval`);
     assert.doesNotMatch(code, /\bnew\s+Function\s*\(/, `${f} must not use new Function`);
+    if (f !== 'security.js') {
+      assert.doesNotMatch(code, /\blocalStorage\b/, `${f} must use YD.Security.getSafeStorage() instead of raw localStorage`);
+    }
   }
 });
 
@@ -220,3 +224,126 @@ test('v13 Kader Kavşağı dilemmas & Dost İkramı gift tables have valid bilin
   }
 });
 
+test('v14 Layer 1: Difficulty modes, 3-day city-scaled Rent/Stress, and Live City Market sanitize & scale properly', () => {
+  const cfg = loadDunyaConfigWithChapters();
+  assert.equal(Security.sanitizeDifficulty('hard'), 'hard');
+  assert.equal(Security.sanitizeDifficulty('normal'), 'normal');
+  assert.equal(Security.sanitizeDifficulty('<script>alert(1)</script>'), 'normal');
+  assert.equal(Security.sanitizeDifficulty('__proto__'), 'normal');
+
+  assert.ok(cfg.DIFFICULTIES && cfg.DIFFICULTIES.normal && cfg.DIFFICULTIES.hard);
+  assert.ok(cfg.DIFFICULTIES.hard.rentMult > cfg.DIFFICULTIES.normal.rentMult, 'hard mode must increase rent pressure');
+  assert.ok(cfg.DIFFICULTIES.hard.needDrainMult > cfg.DIFFICULTIES.normal.needDrainMult, 'hard mode must drain needs faster');
+  assert.ok(cfg.DIFFICULTIES.hard.skillGoldHalf < cfg.DIFFICULTIES.normal.skillGoldHalf, 'hard mode must narrow gold reflex window');
+  assert.equal(cfg.RENT_CYCLE_DAYS, 3);
+  assert.equal(cfg.RENT_STRESS_ENERGY_CAP, 72);
+
+  // City rent scaling: Tekirdağ < İstanbul < Berlin < New York, Retirement lower, Afterlife 0
+  assert.equal(cfg.CHAPTER_RENTS.length, cfg.CHAPTERS.length);
+  assert.ok(cfg.CHAPTER_RENTS[0] < cfg.CHAPTER_RENTS[1]);
+  assert.ok(cfg.CHAPTER_RENTS[1] < cfg.CHAPTER_RENTS[2]);
+  assert.ok(cfg.CHAPTER_RENTS[2] < cfg.CHAPTER_RENTS[3]);
+  assert.equal(cfg.CHAPTER_RENTS[cfg.CHAPTER_RENTS.length - 1], 0);
+
+  // Live City Market: >= 6 fluctuating states with both 📈 1.6 surges and 📉 0.75 gluts
+  assert.ok(Array.isArray(cfg.CITY_MARKETS) && cfg.CITY_MARKETS.length >= 6);
+  let hasSurge = false;
+  let hasGlut = false;
+  for (const m of cfg.CITY_MARKETS) {
+    assert.equal(m.badge.length, 2, `${m.id} badge must be [tr, en]`);
+    assert.equal(m.desc.length, 2, `${m.id} desc must be [tr, en]`);
+    for (const cat of ['fish', 'sell', 'work', 'courier']) {
+      assert.ok(Number.isFinite(m.mults[cat]) && m.mults[cat] > 0);
+      if (m.mults[cat] >= 1.6) hasSurge = true;
+      if (m.mults[cat] <= 0.75) hasGlut = true;
+    }
+  }
+  assert.ok(hasSurge && hasGlut, 'CITY_MARKETS must include x1.6 opportunity surges and x0.75 gluts');
+
+  // Save data sanitization for v14 fields (including rentStress energy cap & Ledger NPC hearts)
+  const stressedSave = Security.sanitizeSaveData(JSON.stringify({
+    difficulty: 'hard',
+    marketIdx: 999,
+    rentStreak: 4,
+    rentStress: true,
+    rentDebt: 480,
+    energy: 100,
+    masteryStreak: 99,
+    rushDone: 12,
+    ledgerStage: 9,
+    npcHearts: { 'Kemal Usta': 5, 'Rüstem Reis': 3, 'Ayşe Teyze': 4 }
+  }), cfg);
+  assert.equal(stressedSave.difficulty, 'hard');
+  assert.equal(stressedSave.marketIdx, cfg.CITY_MARKETS.length - 1);
+  assert.equal(stressedSave.rentStreak, 4);
+  assert.equal(stressedSave.rentStress, true);
+  assert.equal(stressedSave.rentDebt, 480);
+  assert.equal(stressedSave.energy, 72, 'rentStress must clamp restored energy to RENT_STRESS_ENERGY_CAP (72)');
+  assert.equal(stressedSave.masteryStreak, 5);
+  assert.equal(stressedSave.rushDone, 12);
+  assert.equal(stressedSave.ledgerStage, 3);
+  assert.equal(stressedSave.npcHearts['Kemal Usta'], 5);
+  assert.equal(stressedSave.npcHearts['Rüstem Reis'], 3);
+  assert.equal(stressedSave.npcHearts['Ayşe Teyze'], 4);
+});
+
+test('v14 Layer 2: Mastery Skill-Check Timing Bar evaluates Gold (x1.75), Green (x1.15), and Red (x0.55 + fatigue) zones accurately', () => {
+  const cfg = loadDunyaConfigWithChapters();
+  assert.equal(typeof cfg.evaluateSkillBar, 'function');
+
+  const center = 0.5;
+  const goldHalf = 0.08;
+  const greenHalf = 0.22;
+
+  const goldHit = cfg.evaluateSkillBar(0.53, center, goldHalf, greenHalf);
+  assert.equal(goldHit.id, 'gold');
+  assert.equal(goldHit.mult, 1.75);
+  assert.equal(goldHit.extraFatigue, 0);
+
+  const greenHit = cfg.evaluateSkillBar(0.66, center, goldHalf, greenHalf);
+  assert.equal(greenHit.id, 'green');
+  assert.equal(greenHit.mult, 1.15);
+  assert.equal(greenHit.extraFatigue, 0);
+
+  const redMiss = cfg.evaluateSkillBar(0.08, center, goldHalf, greenHalf);
+  assert.equal(redMiss.id, 'red');
+  assert.equal(redMiss.mult, 0.55);
+  assert.ok(redMiss.extraFatigue >= 8, 'fumble in red zone must apply extra fatigue');
+});
+
+test('v14 Layer 3 & I18N: Timed Rush Courier (~35-45s) and 3-Stage Master\'s Lost Ledger chain are valid and bilingual', () => {
+  const sandbox = { window: { YasamDunya: { Security } } };
+  vm.runInNewContext(read('dunya', 'src', 'config.js'), sandbox, { filename: 'dunya/src/config.js' });
+  vm.runInNewContext(read('dunya', 'src', 'i18n.js'), sandbox, { filename: 'dunya/src/i18n.js' });
+  vm.runInNewContext(read('dunya', 'src', 'chapters.js'), sandbox, { filename: 'dunya/src/chapters.js' });
+  const YD = sandbox.window.YasamDunya;
+
+  // Rush Courier timers ~35-45s & valid pickup spots
+  assert.ok(YD.DIFFICULTIES.normal.rushTimeSec >= 35 && YD.DIFFICULTIES.normal.rushTimeSec <= 45);
+  assert.ok(YD.DIFFICULTIES.hard.rushTimeSec >= 35 && YD.DIFFICULTIES.hard.rushTimeSec <= 45);
+  assert.ok(Array.isArray(YD.RUSH_PICKUP_SPOTS) && YD.RUSH_PICKUP_SPOTS.length >= 3);
+
+  // 3-Stage Side Story: Kemal Usta -> Rüstem Reis -> Ayşe Teyze -> Master's Seal
+  assert.equal(YD.LEDGER_NPCS.length, 3);
+  assert.deepEqual(
+    [...YD.LEDGER_NPCS.map((n) => n.name)],
+    ['Kemal Usta', 'Rüstem Reis', 'Ayşe Teyze']
+  );
+  assert.equal(YD.LOST_LEDGER_STAGES.length, 3);
+  const validBag = new Set(Object.keys(YD.BAG_ITEMS));
+  YD.LOST_LEDGER_STAGES.forEach((st, idx) => {
+    assert.equal(st.npcName, YD.LEDGER_NPCS[idx].name);
+    assert.equal(st.title.length, 2);
+    assert.equal(st.desc.length, 2);
+    for (const itemKey of st.reqItems) {
+      assert.ok(validBag.has(itemKey), `stage ${st.stage} references unknown item ${itemKey}`);
+    }
+  });
+  assert.ok(YD.MASTER_SEAL_BONUS.incomeMult > 1.1 && YD.MASTER_SEAL_BONUS.goldZoneMult > 1.1 && YD.MASTER_SEAL_BONUS.rentDiscount < 1.0);
+
+  // Bilingual I18N check
+  YD.I18N.setLang('en');
+  assert.equal(YD.I18N.getLang(), 'en');
+  assert.match(YD.tr('🔥 Zorlu Maraton'), /Hard Marathon/);
+  assert.match(YD.tr('📜 Kayıp Usta Defteri'), /Lost Ledger/);
+});

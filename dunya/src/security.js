@@ -149,6 +149,10 @@
     return out;
   }
 
+  function sanitizeDifficulty(mode) {
+    return mode === 'hard' ? 'hard' : 'normal';
+  }
+
   function sanitizeSaveData(rawOrObj, cfg) {
     const parsed = typeof rawOrObj === 'string'
       ? safeJsonParse(rawOrObj, null, 65536)
@@ -163,6 +167,7 @@
     const maxSeason = Math.max(0, (cfg.SEASONS || []).length - 1);
     const maxWeather = Math.max(0, (cfg.WEATHERS || []).length - 1);
     const maxEvent = Math.max(0, (cfg.DAILY_EVENTS || []).length - 1);
+    const maxMarket = Math.max(0, (cfg.CITY_MARKETS || []).length - 1);
 
     const validShopIds = new Set((cfg.SHOP_ITEMS || []).map((i) => i.id));
     const validDecorIds = new Set((cfg.HOME_DECOR || []).map((i) => i.id));
@@ -173,6 +178,7 @@
     const validDilemmaIds = new Set((cfg.DILEMMAS || []).map((i) => i.id));
     const validNpcNames = new Set([
       ...(cfg.NPC_TEMPLATES || []).map((n) => n.name),
+      ...(cfg.LEDGER_NPCS || []).map((n) => n.name),
       ...(Array.isArray(cfg.CHAPTER_NPC_NAMES) ? cfg.CHAPTER_NPC_NAMES : [])
     ]);
     const maxChapter = Math.max(0, (Array.isArray(cfg.CHAPTERS) ? cfg.CHAPTERS.length : 6) - 1);
@@ -239,20 +245,25 @@
     const hasPos = typeof parsed.px === 'number' && Number.isFinite(parsed.px)
       && typeof parsed.py === 'number' && Number.isFinite(parsed.py);
 
+    const rentStress = Boolean(parsed.rentStress);
+    const energyCap = rentStress ? (cfg.RENT_STRESS_ENERGY_CAP || 72) : 100;
+
     return {
       playerName: sanitizePlayerName(parsed.playerName, 'Gezgin', 16),
       color: sanitizeHexColor(parsed.color, allowedColors, defaultColor),
+      difficulty: sanitizeDifficulty(parsed.difficulty),
       day: clampInt(parsed.day, 1, 1, 99999),
       age: clampInt(parsed.age, 20, 1, 999),
       seasonIdx: clampInt(parsed.seasonIdx, 0, 0, maxSeason),
       weatherIdx: clampInt(parsed.weatherIdx, 0, 0, maxWeather),
       dailyEventIdx: clampInt(parsed.dailyEventIdx, 0, 0, maxEvent),
+      marketIdx: clampInt(parsed.marketIdx, 0, 0, maxMarket),
       timeMinutes: clampNum(parsed.timeMinutes, 480, 0, 1439),
       money: clampInt(parsed.money, 160, 0, 99999999),
       bankBalance: clampInt(parsed.bankBalance, 0, 0, 99999999),
       carBattery: clampNum(parsed.carBattery, 100, 0, 100),
       health: clampNum(parsed.health, 100, 0, 100),
-      energy: clampNum(parsed.energy, 100, 0, 100),
+      energy: clampNum(parsed.energy, energyCap, 0, energyCap),
       hunger: clampNum(parsed.hunger, 95, 0, 100),
       happiness: clampNum(parsed.happiness, 90, 0, 100),
       xp: clampInt(parsed.xp, 0, 0, 9999999),
@@ -282,6 +293,12 @@
       dilemmasResolved: clampInt(parsed.dilemmasResolved, 0, 0, 9999),
       giftsGiven: clampInt(parsed.giftsGiven, 0, 0, 9999),
       seenDilemmas: filterAllowedIds(parsed.seenDilemmas, validDilemmaIds),
+      rentStreak: clampInt(parsed.rentStreak, 0, 0, 9999),
+      rentStress,
+      rentDebt: clampInt(parsed.rentDebt, 0, 0, 9999999),
+      masteryStreak: clampInt(parsed.masteryStreak, 0, 0, 5),
+      rushDone: clampInt(parsed.rushDone, 0, 0, 9999),
+      ledgerStage: clampInt(parsed.ledgerStage, 0, 0, 3),
       px: hasPos ? clampNum(parsed.px, 2062, 40, worldW - 40) : null,
       py: hasPos ? clampNum(parsed.py, 1525, 40, worldH - 40) : null
     };
@@ -292,6 +309,7 @@
     escapeHtml,
     sanitizePlayerName,
     sanitizeHexColor,
+    sanitizeDifficulty,
     stripDangerousKeys,
     safeJsonParse,
     clampNum,
