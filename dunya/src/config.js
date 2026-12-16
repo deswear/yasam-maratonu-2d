@@ -807,4 +807,13 @@ window.YasamDunya = window.YasamDunya || {};
       nextHint: ['🏅 Usta Mührü Aktif: +%20 Kazanç, +%25 Altın Bar Bölgesi, -%15 Kira!', '🏅 Master\'s Seal Active: +20% Earnings, +25% Gold Bar Zone, -15% Rent!']
     }
   ];
+
+  // Product roadmap: shared targets for the Career & Milestone evaluator.
+  YD.MILESTONE_DEFS = [
+    { id: 'first_steps', title: 'İlk Adımlar', field: 'day', target: 3 },
+    { id: 'emergency_fund', title: 'Güvenli Birikim', field: 'cash', target: 500 },
+    { id: 'energy_keeper', title: 'Enerji Ustası', field: 'energy', target: 80 },
+    { id: 'career_builder', title: 'İş Dünyasında İlerleme', field: 'completedJobs', target: 10 },
+    { id: 'level_up', title: 'Seviye Atlayan', field: 'level', target: 5 }
+  ];
 })(window.YasamDunya);
