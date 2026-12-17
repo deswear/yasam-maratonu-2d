@@ -23,46 +23,46 @@ test('YD.clampWorldCoords function exists and clamps world coordinates correctly
 
   // Standard valid coordinates inside bounds
   const inBounds = YD.clampWorldCoords(100, 200);
-  assert.deepEqual(inBounds, { x: 100, y: 200, clamped: false });
+  assert.deepEqual({ ...inBounds }, { x: 100, y: 200, clamped: false });
 
   // Boundary minimums
   const minBounds = YD.clampWorldCoords(0, 0);
-  assert.deepEqual(minBounds, { x: 0, y: 0, clamped: false });
+  assert.deepEqual({ ...minBounds }, { x: 0, y: 0, clamped: false });
 
   // Boundary maximums
   const maxBounds = YD.clampWorldCoords(YD.WORLD_W, YD.WORLD_H);
-  assert.deepEqual(maxBounds, { x: YD.WORLD_W, y: YD.WORLD_H, clamped: false });
+  assert.deepEqual({ ...maxBounds }, { x: YD.WORLD_W, y: YD.WORLD_H, clamped: false });
 
   // Negative values
   const negX = YD.clampWorldCoords(-10, 500);
-  assert.deepEqual(negX, { x: 0, y: 500, clamped: true });
+  assert.deepEqual({ ...negX }, { x: 0, y: 500, clamped: true });
 
   const negY = YD.clampWorldCoords(500, -25);
-  assert.deepEqual(negY, { x: 500, y: 0, clamped: true });
+  assert.deepEqual({ ...negY }, { x: 500, y: 0, clamped: true });
 
   // Over maximum values
   const overX = YD.clampWorldCoords(YD.WORLD_W + 50, 500);
-  assert.deepEqual(overX, { x: YD.WORLD_W, y: 500, clamped: true });
+  assert.deepEqual({ ...overX }, { x: YD.WORLD_W, y: 500, clamped: true });
 
   const overY = YD.clampWorldCoords(500, YD.WORLD_H + 100);
-  assert.deepEqual(overY, { x: 500, y: YD.WORLD_H, clamped: true });
+  assert.deepEqual({ ...overY }, { x: 500, y: YD.WORLD_H, clamped: true });
 
   // Both out of bounds
   const bothOver = YD.clampWorldCoords(-100, YD.WORLD_H + 500);
-  assert.deepEqual(bothOver, { x: 0, y: YD.WORLD_H, clamped: true });
+  assert.deepEqual({ ...bothOver }, { x: 0, y: YD.WORLD_H, clamped: true });
 
   // Non-finite values
   const nanX = YD.clampWorldCoords(NaN, 300);
-  assert.deepEqual(nanX, { x: 0, y: 300, clamped: true });
+  assert.deepEqual({ ...nanX }, { x: 0, y: 300, clamped: true });
 
   const infY = YD.clampWorldCoords(300, Infinity);
-  assert.deepEqual(infY, { x: 300, y: 0, clamped: true });
+  assert.deepEqual({ ...infY }, { x: 300, y: 0, clamped: true });
 
   const negInfBoth = YD.clampWorldCoords(-Infinity, -Infinity);
-  assert.deepEqual(negInfBoth, { x: 0, y: 0, clamped: true });
+  assert.deepEqual({ ...negInfBoth }, { x: 0, y: 0, clamped: true });
 
   const nonNumeric = YD.clampWorldCoords('invalid', null);
-  assert.deepEqual(nonNumeric, { x: 0, y: 0, clamped: true });
+  assert.deepEqual({ ...nonNumeric }, { x: 0, y: 0, clamped: true });
 });
 
 test('YD.clampWorldCoords dynamically uses YD.WORLD_W and YD.WORLD_H', () => {
@@ -75,7 +75,7 @@ test('YD.clampWorldCoords dynamically uses YD.WORLD_W and YD.WORLD_H', () => {
     YD.WORLD_H = 800;
 
     const res = YD.clampWorldCoords(1200, 900);
-    assert.deepEqual(res, { x: 1000, y: 800, clamped: true });
+    assert.deepEqual({ ...res }, { x: 1000, y: 800, clamped: true });
   } finally {
     YD.WORLD_W = origW;
     YD.WORLD_H = origH;

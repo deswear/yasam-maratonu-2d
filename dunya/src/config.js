@@ -10,16 +10,15 @@ window.YasamDunya = window.YasamDunya || {};
   YD.WORLD_H = 3600;
 
   YD.clampWorldCoords = function (x, y) {
-    const result = new window.constructor();
     const validX = Number.isFinite(x);
     const validY = Number.isFinite(y);
     const clampedX = validX ? Math.max(0, Math.min(YD.WORLD_W, x)) : 0;
     const clampedY = validY ? Math.max(0, Math.min(YD.WORLD_H, y)) : 0;
-
-    result.x = clampedX;
-    result.y = clampedY;
-    result.clamped = !validX || !validY || clampedX !== x || clampedY !== y;
-    return result;
+    return {
+      x: clampedX,
+      y: clampedY,
+      clamped: !validX || !validY || clampedX !== x || clampedY !== y,
+    };
   };
 
   YD.MOUNTAIN_Y = 740;
