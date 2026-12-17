@@ -669,7 +669,8 @@ window.YasamDunya = window.YasamDunya || {};
     document.querySelectorAll('[data-lang-btn]').forEach((btn) => {
       const active = btn.dataset.langBtn === curLang;
       btn.classList.toggle('gold', active);
-      btn.style.opacity = active ? '1' : '0.68';
+      btn.classList.toggle('lang-inactive', !active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
 
     const hudCode = document.getElementById('langHudCode');
