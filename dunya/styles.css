@@ -856,6 +856,7 @@ canvas#gameCanvas { display: block; width: 100vw; height: 100vh; }
 .flex-1 { flex: 1; min-width: 0; }
 .lang-btn-pair { display: flex; gap: 5px; flex-shrink: 0; }
 .lang-mini-btn { padding: 4px 8px; font-size: 11px; white-space: nowrap; }
+.lang-inactive { opacity: 0.68; }
 .custom-lbl { font-size: 12px; color: #cbd5e1; font-weight: 800; }
 
 #statHealthFill { width: 100%; background: #ef4444; }
