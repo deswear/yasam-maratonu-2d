@@ -9,6 +9,18 @@ window.YasamDunya = window.YasamDunya || {};
   YD.WORLD_W = 4600;
   YD.WORLD_H = 3600;
 
+  YD.clampWorldCoords = function (x, y) {
+    const validX = Number.isFinite(x);
+    const validY = Number.isFinite(y);
+    const clampedX = validX ? Math.max(0, Math.min(YD.WORLD_W, x)) : 0;
+    const clampedY = validY ? Math.max(0, Math.min(YD.WORLD_H, y)) : 0;
+    return {
+      x: clampedX,
+      y: clampedY,
+      clamped: !validX || !validY || clampedX !== x || clampedY !== y,
+    };
+  };
+
   YD.MOUNTAIN_Y = 740;
   YD.BEACH_Y    = 2560;
   YD.SEA_Y      = 2920;
