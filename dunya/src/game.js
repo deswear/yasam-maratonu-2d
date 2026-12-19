@@ -1,15 +1,3 @@
-/**
- * Yaşam Maratonu: Büyük Dünya v4 — Play Store / Reddit Launch Edition
- * Features:
- *  - Title & Character Customizer (Name + Jacket Color + Continue/New Life)
- *  - Loyal Pet Companion (Dog/Cat follows, swims, sniffs items, [P] to Pet!)
- *  - Backpack Inventory ([C] Eat / Sell / Grill Fish at Campfire!)
- *  - 5-Tier Career Ladder + 6 Life Achievements + Daily World Events
- *  - City Hospital (Checkups + Car-Crash Emergency Recovery)
- *  - NPC Friendship Hearts + Surprise Gifts
- *  - Closed 4-Sided City Ring-Road Traffic + Car Collision Damage
- *  - Crisp Instant-Stop Movement + Ultra-Clean On-Demand Hotkey HUD
- */
 window.YasamDunya = window.YasamDunya || {};
 
 (function (YD) {
@@ -4241,10 +4229,6 @@ window.YasamDunya = window.YasamDunya || {};
       this.saveGame();
     }
 
-    // =========================================================================
-    //  v10: 4-ROLE AUTONOMOUS LIFE SWARM / AUTO-PILOT AI ENGINE ([O])
-    // =========================================================================
-
     isManualMoveHeld() {
       return !!(
         this.keys['KeyW'] || this.keys['KeyA'] || this.keys['KeyS'] || this.keys['KeyD'] ||
@@ -4903,7 +4887,6 @@ window.YasamDunya = window.YasamDunya || {};
       const swarmHandledMove = this.updateAutoPilot(dt);
 
       if (swarmHandledMove) {
-        // Movement & collision already updated by Autonomous Life Swarm!
       } else if (p.inBoat) {
         let accelInput = (this.keys['KeyW'] || this.keys['ArrowUp'] ? 1 : 0) - (this.keys['KeyS'] || this.keys['ArrowDown'] ? 1 : 0);
         let steerInput = (this.keys['KeyD'] || this.keys['ArrowRight'] ? 1 : 0) - (this.keys['KeyA'] || this.keys['ArrowLeft'] ? 1 : 0);
@@ -5395,7 +5378,6 @@ window.YasamDunya = window.YasamDunya || {};
     }
 
     loop(ts) {
-      // Fixed-timestep simulation (v11): game logic always advances in constant
       // FIXED_DT steps so movement, timers and physics feel identical on 60/144/240 Hz
       // screens. Rendering interpolates player & camera between the last two steps.
       const FIXED_DT = 1 / 60;

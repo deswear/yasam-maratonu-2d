@@ -32,7 +32,7 @@
   <canvas id="gameCanvas"></canvas>
 
   <!-- =========================================================================
-       SLEEK START / CHARACTER CUSTOMIZER OVERLAY (Live 60 FPS World Behind!)
+       SLEEK START / CHARACTER CUSTOMIZER OVERLAY
        ========================================================================= -->
   <div id="titleModal" class="modal-backdrop">
     <div class="glass-panel title-card">
@@ -76,9 +76,6 @@
     </div>
   </div>
 
-  <!-- =========================================================================
-       ULTRA-CLEAN MINIMAL HUD (All panels open on demand via hotkeys!)
-       ========================================================================= -->
   <div id="hud" class="hidden">
     <div class="hud-top-stack">
       <div class="hud-top">
@@ -108,7 +105,7 @@
         </div>
 
         <!-- TOP-RIGHT: DESKTOP HOTKEY ICON PILLS (Mobile uses dedicated bottom bar!) -->
-        <div id="hotkeyBar" class="hotkey-bar">
+        <div class="hotkey-bar">
           <button id="btnChapter" class="icon-pill chapter-pill" title="Hayat Bölümleri [L]">📍 <b id="chapterChip">TEKİRDAĞ 0/4</b></button>
           <button id="btnDifficultyHud" class="icon-pill" title="Zorluk Modu Değiştir (Normal / Zorlu Maraton)">🌿 <b id="diffHudCode">Normal</b></button>
           <button id="btnAutoPilot" class="icon-pill" title="Otonom Yaşam Swarm / Oto-Pilot [O]">🤖 <b>[O]</b></button>
@@ -180,7 +177,7 @@
       <button id="btnFishCatch" class="hud-btn gold btn-full-mt8">🎣 ÇEK! [E / SPACE]</button>
     </div>
 
-    <!-- INTERACTIVE MASTERY SKILL-CHECK TIMING MINI-GAME BAR (v14.0) -->
+    <!-- INTERACTIVE MASTERY SKILL-CHECK TIMING MINI-GAME BAR -->
     <div id="skillBarWrap" class="glass-panel skill-bar-wrap hidden">
       <div class="skill-head-row">
         <span id="skillJobTitle">💼 Ofis Vardiyası Çalış</span>
@@ -406,7 +403,7 @@
     </div>
   </div>
 
-  <!-- 3-STAGE SIDE STORY MODAL: KAYIP USTA DEFTERİ / THE MASTER'S LOST LEDGER (v14.0) -->
+  <!-- 3-STAGE SIDE STORY MODAL: KAYIP USTA DEFTERİ / THE MASTER'S LOST LEDGER -->
   <div id="ledgerModal" class="modal-backdrop hidden">
     <div class="glass-panel shop-modal mw-540">
       <div class="shop-header">
@@ -552,7 +549,7 @@
     <button class="mob-tool" data-mob="music">🎵<span>Müzik</span></button>
     <button class="mob-tool" data-mob="weather">🌦️<span>Hava</span></button>
     <button class="mob-tool" data-mob="difficulty">🔥<span id="mobDiffTxt">Zorluk</span></button>
-    <button class="mob-tool" data-mob="lang">🌐<span id="mobLangTxt">TR/EN</span></button>
+    <button class="mob-tool" data-mob="lang">🌐<span>TR/EN</span></button>
     <button class="mob-tool" data-mob="help">❓<span>Yardım</span></button>
   </div>
   <nav id="mobileBar" class="glass-panel mobile-bar hidden" aria-label="Mobil Menü">
