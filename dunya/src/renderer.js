@@ -2,7 +2,7 @@
  * Yaşam Maratonu: Büyük Dünya v2.5 — Illustrated Ghibli-Inspired 60 FPS HD 2D Renderer
  * Features: Wildflowers & Grass Tufts, Scalloped Wavy Coastline + Water Sun-Glints,
  * Pitched Tiled Roofs with Smoking Chimneys, Multi-Tier Canopy Trees, Drifting Cloud Shadows,
- * Night Fireflies, Detailed Backpack Character, Spoked Bicycle, Glossy Car & Vignette!
+ * Night Fireflies, Spoked Bicycle, Glossy Car & Vignette!
  */
 window.YasamDunya = window.YasamDunya || {};
 
@@ -1240,62 +1240,60 @@ window.YasamDunya = window.YasamDunya || {};
         }
       }
 
-      // Upright painted RPG sprite (preserves player jacket-color ring & swimming/bike fallbacks)
-      if (!swimming) {
-        const spriteSrc = isPlayer ? 'dunya/assets/hero_traveler.png' : 'dunya/assets/npc_townsfolk.png';
-        const charImg = getCharSprite(spriteSrc);
-        if (charImg) {
-          const facingX = Math.cos(c.angle || 0) < 0 ? -1 : 1;
-          const walkAmp = Math.sin(c.walkCycle || 0);
-          const bobY = Math.abs(walkAmp) * 3.5;
-          const tilt = walkAmp * 0.045;
-          const sw = isPlayer ? 50 : 46;
-          const sh = isPlayer ? 56 : 52;
+      // Upright painted RPG sprite (preserves player jacket-color ring & bike fallbacks)
+      const spriteSrc = isPlayer ? 'dunya/assets/hero_traveler.png' : 'dunya/assets/npc_townsfolk.png';
+      const charImg = getCharSprite(spriteSrc);
+      if (charImg) {
+        const facingX = Math.cos(c.angle || 0) < 0 ? -1 : 1;
+        const walkAmp = Math.sin(c.walkCycle || 0);
+        const bobY = Math.abs(walkAmp) * 3.5;
+        const tilt = walkAmp * 0.045;
+        const sw = isPlayer ? 50 : 46;
+        const sh = isPlayer ? 56 : 52;
 
-          // Soft ground shadow + subtle ring reflecting chosen jacket color
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.30)';
-          ctx.beginPath(); ctx.ellipse(0, 8, 15, 7.5, 0, 0, Math.PI * 2); ctx.fill();
-          if (isPlayer) {
-            ctx.strokeStyle = c.color || '#38bdf8';
-            ctx.lineWidth = 2.6;
-            ctx.beginPath(); ctx.ellipse(0, 8, 17, 9, 0, 0, Math.PI * 2); ctx.stroke();
-          }
-
-          if (onBike) {
-            ctx.save();
-            ctx.rotate(c.angle || 0);
-            ctx.fillStyle = '#111'; ctx.fillRect(-20, -3.5, 14, 7); ctx.fillRect(9, -3.5, 14, 7);
-            ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(-13, 0); ctx.lineTo(15, 0); ctx.stroke();
-            ctx.restore();
-          }
-
-          ctx.save();
-          ctx.scale(facingX, 1);
-          ctx.rotate(tilt);
-          ctx.drawImage(charImg, -sw / 2, -sh + 12 - bobY, sw, sh);
-          ctx.restore();
-          ctx.restore();
-
-          if (!isPlayer) {
-            const label = c.displayName || c.name;
-            const hearts = (game && game.npcHearts && game.npcHearts[c.name]) || 0;
-            const fullLabel = hearts > 0 ? `${label} ${'♥'.repeat(Math.min(5, hearts))}` : label;
-            ctx.save();
-            ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
-            const tw = ctx.measureText(fullLabel).width;
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-            ctx.beginPath();
-            if (ctx.roundRect) ctx.roundRect(c.x - tw / 2 - 6, c.y - sh - 8, tw + 12, 18, 6);
-            else ctx.rect(c.x - tw / 2 - 6, c.y - sh - 8, tw + 12, 18);
-            ctx.fill();
-            ctx.fillStyle = hearts > 0 ? '#fde047' : '#f8fafc';
-            ctx.textAlign = 'center';
-            ctx.fillText(fullLabel, c.x, c.y - sh + 5);
-            ctx.textAlign = 'left';
-            ctx.restore();
-          }
-          return;
+        // Soft ground shadow + subtle ring reflecting chosen jacket color
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.30)';
+        ctx.beginPath(); ctx.ellipse(0, 8, 15, 7.5, 0, 0, Math.PI * 2); ctx.fill();
+        if (isPlayer) {
+          ctx.strokeStyle = c.color || '#38bdf8';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath(); ctx.ellipse(0, 8, 17, 9, 0, 0, Math.PI * 2); ctx.stroke();
         }
+
+        if (onBike) {
+          ctx.save();
+          ctx.rotate(c.angle || 0);
+          ctx.fillStyle = '#111'; ctx.fillRect(-20, -3.5, 14, 7); ctx.fillRect(9, -3.5, 14, 7);
+          ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(-13, 0); ctx.lineTo(15, 0); ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.save();
+        ctx.scale(facingX, 1);
+        ctx.rotate(tilt);
+        ctx.drawImage(charImg, -sw / 2, -sh + 12 - bobY, sw, sh);
+        ctx.restore();
+        ctx.restore();
+
+        if (!isPlayer) {
+          const label = c.displayName || c.name;
+          const hearts = (game && game.npcHearts && game.npcHearts[c.name]) || 0;
+          const fullLabel = hearts > 0 ? `${label} ${'♥'.repeat(Math.min(5, hearts))}` : label;
+          ctx.save();
+          ctx.font = 'bold 11px "Trebuchet MS", sans-serif';
+          const tw = ctx.measureText(fullLabel).width;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(c.x - tw / 2 - 6, c.y - sh - 8, tw + 12, 18, 6);
+          else ctx.rect(c.x - tw / 2 - 6, c.y - sh - 8, tw + 12, 18);
+          ctx.fill();
+          ctx.fillStyle = hearts > 0 ? '#fde047' : '#f8fafc';
+          ctx.textAlign = 'center';
+          ctx.fillText(fullLabel, c.x, c.y - sh + 5);
+          ctx.textAlign = 'left';
+          ctx.restore();
+        }
+        return;
       }
 
       // Gentle breathing bob
